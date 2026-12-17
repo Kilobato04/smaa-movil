@@ -30,11 +30,12 @@ main{position:relative;background:var(--bg)}
 .kick,h2{font:600 11px/1.2 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--acc)}
 header{position:sticky;top:0;z-index:3;background:rgba(7,13,26,.96);backdrop-filter:blur(10px);padding:14px 20px 12px;border-bottom:1px solid var(--line)}
 .top{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.brand{display:flex;align-items:center;gap:10px}
+.brand{display:flex;align-items:center;gap:14px;min-width:0}
 .brand svg{height:26px;width:auto;flex:none}
-.brand .kick{color:var(--aire);border-left:1px solid var(--line);padding-left:10px;line-height:1.35}
-.live{display:inline-flex;align-items:center;gap:7px;font:700 10.5px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute);white-space:nowrap}
-.live::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor;flex:none}
+.brand .kick{color:var(--aire);border-left:1px solid var(--line);padding-left:14px;line-height:1.35}
+.live{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border:1px solid var(--line);background:rgba(148,163,184,.06);border-radius:99px;font:600 12px/1 var(--font);color:var(--mute);white-space:nowrap;flex:none}
+.live:empty{display:none}
+.live::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
 .live.on{color:var(--vida)}.live.on::before{animation:livep 1.6s infinite}
 .live.old{color:var(--sal)}.live.err{color:var(--alert)}
 @keyframes livep{0%{box-shadow:0 0 0 0 rgba(74,222,128,.7)}100%{box-shadow:0 0 0 10px rgba(74,222,128,0)}}
@@ -368,7 +369,7 @@ async function load(){
     build(j.data||[],h);
     const last=all.length?all[all.length-1].timestamp:null,age=last?Date.now()/1000-last:Infinity;
     if(age<15*60)setLive('En vivo','on');
-    else setLive(last?'Último dato hace '+ago(age):'Sin datos','old');
+    else setLive(last?'Hace '+ago(age):'Sin datos','old',last?'Último dato recibido hace '+ago(age):'');
     $('msg').hidden=trips.length>0;
     if(!trips.length){$('msg').textContent=`${dev} no tiene recorridos en modo móvil con GPS en este periodo.`;clearMap()}
   }catch(e){
@@ -378,7 +379,7 @@ async function load(){
   }
 }
 const ago=s=>s<3600?Math.round(s/60)+' min':s<172800?Math.round(s/3600)+' h':Math.round(s/86400)+' d';
-function setLive(t,cls){const e=$('live');e.textContent=t;e.className='live'+(cls?' '+cls:'')}
+function setLive(t,cls,tip){const e=$('live');e.textContent=t;e.title=tip||t;e.className='live'+(cls?' '+cls:'')}
 // Lista de equipos desde la API (action=devices); el elegido se recuerda y va en la URL (?device=).
 // El selector muestra solo los equipos con al menos un recorrido móvil de SCAN_MIN_M o más:
 // primero los de los últimos 30 días y luego los que solo tienen recorridos anteriores.
