@@ -58,7 +58,7 @@ python3 -m http.server 8080
 - **Solo equipos con recorridos:** al abrir, la app revisa en segundo plano el historial de cada equipo (de dos en dos) y deja en la lista solo los que tienen al menos un recorrido móvil de 200 m o más: primero los de los últimos 30 días y después los que solo tienen recorridos anteriores. El resultado se guarda 6 h en el navegador. La API entrega las ~8,000 lecturas más recientes de cada equipo (≈ 7 días si reporta seguido), así que "anteriores" solo aparece en equipos que reportan poco. Si eliges un equipo cuyo último recorrido es más viejo que el periodo, el periodo se amplía solo (hay opción "Todo").
 - **Modo de transporte:** se estima por la velocidad entre lecturas con muestreo regular (≤ 30 s), sin contar paradas ni saltos de más de 150 km/h. A pie: mediana ≤ 7 km/h y p85 ≤ 11 km/h (los recorridos de SMAA_017 dan 4.5–4.7 km/h). Transporte: p90 ≥ 32 km/h, mediana ≥ 25 km/h, o p90 ≥ 22 km/h con 30 % o más de paradas. En medio: bicicleta. Menos de 100 m es "Sin desplazamiento", y con menos de 8 tramos en movimiento es "Modo sin estimar". El filtro de saltos de GPS y el perfil del ajuste a calles se adaptan al modo.
 - **Periodo y fecha:** el periodo (24 h a 30 días) define cuánto historial se baja; el selector de fecha filtra los recorridos por día (UTC-6).
-- **Exportar:** CSV con un renglón por tramo (horas UTC-6, coordenadas, distancia, promedios, IAS del tramo y oficial) más el promedio del recorrido; GPX 1.1 con un `trkseg` por fragmento y los valores de cada lectura en `<extensions>`.
+- **Exportar:** CSV con un renglón por tramo (horas UTC-6, coordenadas, distancia, promedios, IAS del tramo) más el promedio del recorrido; GPX 1.1 con un `trkseg` por fragmento y los valores de cada lectura en `<extensions>`.
 
 ## Puntos crudos, mapa de calor, comparar e imagen
 
@@ -87,6 +87,6 @@ El ID del dispositivo y la ventana de horas se cambian desde la app.
 - **Recorridos:** registros con `mode = 1` y `gps`. Un recorrido termina tras 10 min sin datos.
 - **Promedios entre puntos:** cada tramo promedia los valores de sus dos extremos.
 - **IAS del recorrido:** intervalos de la NOM-172-SEMARNAT-2023 (PM con los valores vigentes desde 2026) aplicados al promedio del recorrido y a cada tramo.
-- **IAS oficial:** promedios móviles de la norma sobre todo el historial (1 h O₃ y NO₂, 8 h CO, 12 h ponderado PM).
+- **Sin IAS oficial:** la app no muestra el IAS de norma (promedios de 1 a 24 h de monitoreo continuo) porque un recorrido es una exposición corta; el índice del recorrido es solo un indicador de exposición.
 - **IAS definitivo:** el contaminante con la peor categoría. Solo cuentan PM2.5, PM10, O₃, NO₂ y CO; H₂S, NH₃ y CH₄ se reportan como concentración.
 - **Unidades del equipo:** O₃, NO₂, CO y H₂S en ppb; NH₃ en ppm; CH₄ en %. Un gas en 0 se toma como sin lectura.
