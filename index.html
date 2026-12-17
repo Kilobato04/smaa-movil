@@ -53,7 +53,9 @@ h2{margin:24px 0 10px}
 .row select{height:36px;font-size:14px;max-width:62%}
 .trips{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px;scrollbar-width:none}
 .trip{flex:none;scroll-snap-align:start;text-align:left;height:auto;padding:9px 12px;min-width:138px;line-height:1.3}
-.trip b{display:block;font-size:14px;font-weight:600}.trip small{color:var(--mute);font-size:12.5px}
+.trip b{display:block;font-size:14px;font-weight:600}
+.stat .mode{margin-top:4px;color:var(--acc);font:600 12.5px/1.2 var(--font);white-space:nowrap}
+.scan{font:500 11px/1.3 var(--mono);color:var(--mute);margin-top:6px;min-height:14px}.trip small{color:var(--mute);font-size:12.5px}
 .trip.on{border-color:var(--line-acc);background:var(--acc-soft);box-shadow:inset 0 0 0 1px var(--line-acc)}
 .empty{color:var(--mute);font-size:13px;padding:8px 0}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
@@ -186,9 +188,10 @@ footer svg text{text-transform:none;letter-spacing:0;font-family:Arial,'Liberati
   <div class="pad">
     <div class="ctrl">
       <label>Dispositivo<select id="dev"><option value="SMAA_017">SMAA_017</option></select></label>
-      <label>Periodo<select id="hrs"><option value="24">24 h</option><option value="48" selected>48 h</option><option value="168">7 días</option><option value="336">14 días</option><option value="720">30 días</option></select></label>
+      <label>Periodo<select id="hrs"><option value="24">24 h</option><option value="48" selected>48 h</option><option value="168">7 días</option><option value="336">14 días</option><option value="720">30 días</option><option value="8760">Todo</option></select></label>
       <button id="go" aria-label="Actualizar" title="Actualizar">↻</button>
     </div>
+    <div class="scan" id="scan" aria-live="polite"></div>
     <div class="row"><h2>Recorridos</h2><select id="day" aria-label="Fecha de los recorridos"><option value="">Todas las fechas</option></select></div>
     <div class="trips" id="trips"></div>
 
@@ -197,7 +200,7 @@ footer svg text{text-transform:none;letter-spacing:0;font-family:Arial,'Liberati
       <div class="stats">
         <div class="stat"><div class="num" id="sDist">—</div><div class="lbl">Distancia</div></div>
         <div class="stat"><div class="num" id="sDur">—</div><div class="lbl">Duración</div></div>
-        <div class="stat"><div class="num" id="sSpd">—</div><div class="lbl">Velocidad</div></div>
+        <div class="stat"><div class="num" id="sSpd">—</div><div class="lbl">Velocidad</div><div class="mode" id="sMode">—</div></div>
       </div>
       <div class="when" id="when">—</div>
     </div>
@@ -277,12 +280,29 @@ const API='https://jciiy1ok97.execute-api.us-east-1.amazonaws.com/default/getDat
 const REFRESH_MS=60000,GAP_S=600,SMOOTH_S=300,H=3600;
 // Perfil 3D suave: rebanadas de SOFT_STEP m con el valor suavizado por un kernel gaussiano de SOFT_SIGMA m.
 const SOFT_STEP=3,SOFT_SIGMA=20,HEAT_M=40;
-// Saltos de GPS: un tramo se descarta (no se dibuja ni se promedia) si mide más de JUMP_M
-// o si implica más de JUMP_KMH con al menos JUMP_MIN_M. Calibrado con SMAA_017: el 95 % de
-// los tramos mide menos de 40 m y va a menos de 9 km/h; los saltos falsos van de 97 m a 2.5 km.
-const JUMP_M=150,JUMP_KMH=25,JUMP_MIN_M=40;
-// Map Matching de Mapbox (perfil a pie): hasta 100 puntos por petición.
-const MM_URL='https://api.mapbox.com/matching/v5/mapbox/walking/',MM_MAX=100,MM_RADIUS=25;
+// Modo de transporte estimado por la velocidad entre lecturas (muestreo típico de 12 s).
+// Se usan los tramos en movimiento (≥ 1.5 km/h) y se ignoran los de más de 150 km/h, que son saltos.
+// Calibrado con los recorridos a pie de SMAA_017: mediana 4.3–4.7 km/h y p85 de 6–7 km/h.
+// Bicicleta urbana: 10–25 km/h casi sin paradas. Transporte (camión, metro, auto): picos de 30 km/h
+// o más, o velocidades intermedias con muchas paradas.
+// Cada modo tiene su propio filtro de saltos de GPS: un tramo se descarta (no se dibuja ni se
+// promedia) si mide más de m metros, o si pasa de kmh con al menos min metros. A pie: el 95 % de
+// los tramos de SMAA_017 mide menos de 40 m y va a menos de 9 km/h; los saltos falsos van de 97 m a 2.5 km.
+const MODES={
+  walk:{n:'A pie',ic:'🚶',m:150,kmh:25,min:40,mm:'walking'},
+  bike:{n:'Bicicleta',ic:'🚲',m:400,kmh:50,min:80,mm:'cycling'},
+  transit:{n:'Transporte',ic:'🚌',m:1500,kmh:110,min:200,mm:'driving'},
+  still:{n:'Sin desplazamiento',ic:'📍',m:150,kmh:25,min:40,mm:'walking'},
+  unknown:{n:'Modo sin estimar',ic:'❔',m:150,kmh:25,min:40,mm:'walking'}
+};
+// Hacen falta MIN_MOVE tramos en movimiento con muestreo regular para estimar el modo; si no, se
+// usa el filtro de saltos a pie, que es el más estricto.
+const STILL_M=100,MOVE_KMH=1.5,MIN_MOVE=8;
+// Equipos con recorridos: se buscan en segundo plano y se guardan 6 h en el navegador.
+// La API entrega las ~8,000 lecturas más recientes de cada equipo (≈ 7 días si reporta seguido).
+const SCAN_TTL=6*H*1000,SCAN_DAYS=30,SCAN_MIN_M=200;
+// Map Matching de Mapbox (perfil según el modo): hasta 100 puntos por petición.
+const MM_BASE='https://api.mapbox.com/matching/v5/mapbox/',MM_MAX=100,MM_RADIUS=25;
 const S=window.SMAAIAS;
 const NORM=['pm25','pm10','o3','no2','co'];
 const GAS=['o3','no2','co','so2'];
@@ -346,16 +366,63 @@ async function load(){
 const ago=s=>s<3600?Math.round(s/60)+' min':s<172800?Math.round(s/3600)+' h':Math.round(s/86400)+' d';
 function setLive(t,cls){const e=$('live');e.textContent=t;e.className='live'+(cls?' '+cls:'')}
 // Lista de equipos desde la API (action=devices); el elegido se recuerda y va en la URL (?device=).
+// El selector muestra solo los equipos con al menos un recorrido móvil de SCAN_MIN_M o más:
+// primero los de los últimos 30 días y luego los que solo tienen recorridos anteriores.
+let devList=[],scanRes={},scanning=false;
+try{scanRes=JSON.parse(localStorage.getItem('smaa.scan')||'{}')||{}}catch(e){scanRes={}}
+const scanOk=id=>scanRes[id]&&Date.now()-scanRes[id].at<SCAN_TTL;
+// Fecha del último recorrido con desplazamiento real (0 si no hay), con la misma lógica que la app.
+function lastTrip(raw){
+  const pts=raw.filter(r=>r.mode==1&&typeof r.gps==='string'&&num(r.timestamp)).map(r=>{const[la,lo]=r.gps.split(',').map(Number);return{t:r.timestamp,ll:[lo,la]}})
+    .filter(p=>num(p.ll[0])&&num(p.ll[1])&&Math.abs(p.ll[0])>0.01).sort((a,b)=>a.t-b.t);
+  const tr=[];let c=null;for(const p of pts){if(!c||p.t-c[c.length-1].t>GAP_S){c=[];tr.push(c)}if(!c.length||c[c.length-1].t!==p.t)c.push(p)}
+  let last=0;
+  for(const t of tr){if(t.length<3)continue;const J=MODES[modeOf(t).k],q=cleanPts(t,J);let d=0;for(let i=1;i<q.length;i++)if(!isJump(q[i-1],q[i],J))d+=hav(q[i-1].ll,q[i].ll);
+    if(d>=SCAN_MIN_M)last=Math.max(last,q[q.length-1].t)}
+  return last;
+}
+function renderDevs(){
+  if(!devList.length)return;
+  const cut=Date.now()/1000-SCAN_DAYS*86400,cur0=$('dev').value;
+  const opt=x=>`<option value="${x.deviceID}">${x.deviceID}${x.online?'':' (sin conexión)'}</option>`;
+  const rec=devList.filter(x=>scanOk(x.deviceID)&&scanRes[x.deviceID].last>=cut);
+  const old=devList.filter(x=>scanOk(x.deviceID)&&scanRes[x.deviceID].last&&scanRes[x.deviceID].last<cut);
+  const pend=devList.filter(x=>!scanOk(x.deviceID));
+  const grp=(l,a)=>a.length?`<optgroup label="${l}">${a.map(opt).join('')}</optgroup>`:'';
+  let h=grp('Con recorridos (últimos 30 días)',rec)+grp('Con recorridos anteriores',old)+grp(scanning?'Revisando…':'Sin revisar',pend);
+  if(![...rec,...old,...pend].some(x=>x.deviceID===cur0))h=`<option value="${cur0}">${cur0} (sin recorridos)</option>`+h;
+  $('dev').innerHTML=h;$('dev').value=cur0;
+}
+async function scanDevices(){
+  if(scanning)return;const todo=devList.filter(x=>!scanOk(x.deviceID)).map(x=>x.deviceID);if(!todo.length)return scanMsg();
+  scanning=true;let n=0;const tot=todo.length;
+  $('scan').textContent=`Buscando equipos con recorridos… 0/${tot}`;renderDevs();
+  const work=async()=>{while(todo.length){const id=todo.shift();
+    try{const r=await fetch(`${API}?action=history&deviceID=${encodeURIComponent(id)}&hours=8760&limit=20000`);if(!r.ok)throw 0;
+      const j=await r.json();scanRes[id]={last:lastTrip(j.data||[]),at:Date.now()};try{localStorage.setItem('smaa.scan',JSON.stringify(scanRes))}catch(e){}}
+    catch(e){/* queda en "Sin revisar" */}
+    $('scan').textContent=`Buscando equipos con recorridos… ${++n}/${tot}`;renderDevs()}};
+  await Promise.all([work(),work()]); // de dos en dos: la API falla con muchas peticiones a la vez
+  scanning=false;renderDevs();scanMsg();
+}
+function scanMsg(){
+  const cut=Date.now()/1000-SCAN_DAYS*86400,ids=devList.map(x=>x.deviceID).filter(scanOk);
+  const r=ids.filter(i=>scanRes[i].last>=cut).length,o=ids.filter(i=>scanRes[i].last&&scanRes[i].last<cut).length,f=devList.length-ids.length;
+  $('scan').textContent=`${r} equipo${r===1?'':'s'} con recorridos en 30 días`+(o?` · ${o} con recorridos anteriores`:'')+(f?` · ${f} sin revisar`:'');
+}
 async function loadDevices(){
   try{
     const r=await fetch(`${API}?action=devices`),j=await r.json();
-    const d=(j.devices||[]).filter(x=>x&&x.deviceID).sort((a,b)=>a.deviceID.localeCompare(b.deviceID,'es',{numeric:true}));
-    if(!d.length)return;
-    const cur0=$('dev').value;
-    $('dev').innerHTML=d.map(x=>`<option value="${x.deviceID}">${x.deviceID}${x.online?'':' (sin conexión)'}</option>`).join('');
-    if(!d.some(x=>x.deviceID===cur0))$('dev').insertAdjacentHTML('afterbegin',`<option value="${cur0}">${cur0}</option>`);
-    $('dev').value=cur0;
+    devList=(j.devices||[]).filter(x=>x&&x.deviceID).sort((a,b)=>a.deviceID.localeCompare(b.deviceID,'es',{numeric:true}));
+    if(!devList.length)return;
+    renderDevs();scanDevices();
   }catch(e){/* se queda la opción actual */}
+}
+// Si el equipo elegido solo tiene recorridos más viejos que el periodo, se amplía el periodo.
+function fitPeriod(){
+  const s=scanRes[$('dev').value];if(!s||!s.last)return;
+  const need=(Date.now()/1000-s.last)/H+1,o=[...$('hrs').options].map(x=>+x.value);
+  if(need>+$('hrs').value)$('hrs').value=String(o.find(v=>v>=need)||o[o.length-1]);
 }
 function syncUrl(){const u=new URL(location.href);u.searchParams.set('device',$('dev').value);if(cur)u.searchParams.set('trip',cur.id);else u.searchParams.delete('trip');history.replaceState(null,'',u)}
 
@@ -376,20 +443,35 @@ function build(raw,h){
   if(key!==lastKey){const first=!lastKey;lastKey=key;select(keep||shown()[0]||trips[0],first||!cur||!keep)}
 }
 // Un tramo es salto si es demasiado largo o implica una velocidad imposible a pie.
-function isJump(a,b){const d=hav(a.ll,b.ll),dt=Math.max(1,b.t-a.t);return d>JUMP_M||(d>JUMP_MIN_M&&d/dt*3.6>JUMP_KMH)}
+function isJump(a,b,J=MODES.walk){const d=hav(a.ll,b.ll),dt=Math.max(1,b.t-a.t);return d>J.m||(d>J.min&&d/dt*3.6>J.kmh)}
+const pctl=(a,p)=>{if(!a.length)return 0;const b=[...a].sort((x,y)=>x-y);return b[Math.min(b.length-1,Math.floor(p*b.length))]};
+// Modo de transporte a partir de las velocidades entre lecturas consecutivas (antes de filtrar saltos).
+function modeOf(p){
+  // Solo cuentan los tramos con muestreo regular (≤ 30 s): con huecos largos la velocidad no dice nada.
+  const sp=[];let far=0;for(let i=1;i<p.length;i++){const dt=p[i].t-p[i-1].t,d=hav(p[i-1].ll,p[i].ll),v=d/Math.max(1,dt)*3.6;if(dt<=30&&v<=150)sp.push(v);else if(d>STILL_M)far++}
+  const mv=sp.filter(v=>v>=MOVE_KMH);
+  if(mv.length<MIN_MOVE)return{k:far||mv.length>=3?'unknown':'still',med:mv.length?pctl(mv,.5):0,p85:0};
+  if(mv.length<sp.length*.2)return{k:'still',med:0,p85:0};
+  const med=pctl(mv,.5),p85=pctl(mv,.85),p90=pctl(mv,.9),stop=1-mv.length/sp.length;
+  let k;
+  if(med<=7&&p85<=11)k='walk';
+  else if(p90>=32||med>=25||(stop>=.3&&p90>=22))k='transit';
+  else k='bike';
+  return{k,med,p85};
+}
 // Quita los puntos aislados (saltos de ida y vuelta, o un punto suelto al inicio o al final):
 // un punto se queda solo si al menos uno de sus tramos vecinos es válido. Al quitarlo, sus vecinos
 // se vuelven a unir y se revisan otra vez.
-function cleanPts(p){
+function cleanPts(p,J){
   for(let pass=0;pass<5;pass++){
-    const ok=p.map((q,i)=>(i>0&&!isJump(p[i-1],q))||(i<p.length-1&&!isJump(q,p[i+1])));
+    const ok=p.map((q,i)=>(i>0&&!isJump(p[i-1],q,J))||(i<p.length-1&&!isJump(q,p[i+1],J)));
     const n=p.filter((q,i)=>ok[i]);
     if(n.length===p.length)break;
     p=n;
   }
   // Parte en fragmentos continuos y descarta los fragmentos sueltos (menos de 3 puntos o menos de
   // 20 m de recorrido), típicos del GPS al arrancar; el fragmento más largo siempre se conserva.
-  const fr=[];p.forEach((q,i)=>{if(!i||isJump(p[i-1],q))fr.push({p:[],len:0});const f=fr[fr.length-1];if(f.p.length)f.len+=hav(f.p[f.p.length-1].ll,q.ll);f.p.push(q)});
+  const fr=[];p.forEach((q,i)=>{if(!i||isJump(p[i-1],q,J))fr.push({p:[],len:0});const f=fr[fr.length-1];if(f.p.length)f.len+=hav(f.p[f.p.length-1].ll,q.ll);f.p.push(q)});
   const big=fr.reduce((a,f)=>f.len>a.len?f:a,fr[0]);
   return fr.filter(f=>f===big||(f.p.length>=3&&f.len>=20)).flatMap(f=>f.p);
 }
@@ -398,14 +480,14 @@ function cleanPts(p){
 function hasVars(p){const h=new Set();VARS.forEach(x=>{if(p.some(q=>{const v=val(q.r,x.k);return v!=null&&v!==0}))h.add(x.k)});return h}
 const shownVars=t=>VARS.filter(x=>t.has.has(x.k));
 function prep(t){
-  const all0=t.pts,raw=all0.length,p=cleanPts(all0);t.pts=p;
+  const all0=t.pts,raw=all0.length,md=modeOf(all0),J=MODES[md.k],p=cleanPts(all0,J);t.pts=p;
   let dist=0,cuts=0;
   p.forEach((q,i)=>{
     q.v={};VARS.forEach(x=>q.v[x.k]=val(q.r,x.k));
     const w=p.filter(o=>o.t<=q.t&&o.t>q.t-SMOOTH_S); // ventana móvil de 5 min hacia atrás
     q.s={};VARS.forEach(x=>q.s[x.k]=mean(w.map(o=>val(o.r,x.k))));
     q.frag=i?p[i-1].frag:0;
-    if(i&&isJump(p[i-1],q)){q.frag++;cuts++}else if(i)dist+=hav(p[i-1].ll,q.ll);
+    if(i&&isJump(p[i-1],q,J)){q.frag++;cuts++}else if(i)dist+=hav(p[i-1].ll,q.ll);
     q.dist=dist;
   });
   const segs=[];
@@ -422,7 +504,7 @@ function prep(t){
   VARS.forEach(x=>{let sw=0,sv=0,m=null;segs.forEach(s=>{const v=s.v[x.k],w=s.dt||1;if(v!=null){sw+=w;sv+=v*w;m=m==null?v:Math.max(m,v)}});avg[x.k]=sw?sv/sw:null;mx[x.k]=m});
   const exp={1:0,2:0,3:0,4:0,5:0,0:0};segs.forEach(s=>exp[s.v.ias||0]+=s.dt);
   const mov=segs.reduce((a,s)=>a+s.dt,0);
-  return{id:t.id,pts:p,segs,dist,dur:p[p.length-1].t-p[0].t,mov,avg,mx,ias:defOf(avg),off:official(p[p.length-1].t),exp,dropped:raw-p.length,cuts,drop:all0.filter(q=>!p.includes(q)),has:hasVars(p)};
+  return{id:t.id,pts:p,segs,dist,dur:p[p.length-1].t-p[0].t,mov,avg,mx,ias:defOf(avg),off:official(p[p.length-1].t),exp,dropped:raw-p.length,cuts,drop:all0.filter(q=>!p.includes(q)),has:hasVars(p),mode:dist<STILL_M?'still':md.k,mSpd:md.med};
 }
 
 // ---------- IAS oficial (promedios móviles NOM-172) ----------
@@ -472,7 +554,7 @@ function renderTrips(){
   renderCmp();
   const list=shown();
   if(!list.length){$('trips').innerHTML='<div class="empty">No hay recorridos en esta fecha.</div>';return}
-  $('trips').innerHTML=list.map(t=>[t,trips.indexOf(t)]).map(([t,i])=>`<button class="trip${cur&&cur.id===t.id?' on':''}" data-i="${i}"><b>${tfmt(t.pts[0].t)}</b><small>${fmt(t.dist/1000,2)} km · ${Math.round(t.dur/60)} min</small></button>`).join('');
+  $('trips').innerHTML=list.map(t=>[t,trips.indexOf(t)]).map(([t,i])=>`<button class="trip${cur&&cur.id===t.id?' on':''}" data-i="${i}"><b>${tfmt(t.pts[0].t)}</b><small>${MODES[t.mode].ic} ${fmt(t.dist/1000,2)} km · ${Math.round(t.dur/60)} min</small></button>`).join('');
 }
 function iasCard(el,title,r,conc){
   const l=r.level,k=r.responsible;
@@ -490,6 +572,7 @@ function select(t,fit){
   $('sDist').innerHTML=`${fmt(t.dist/1000,2)}<small>km</small>`;
   $('sDur').innerHTML=`${Math.floor(t.dur/60)}:${String(Math.round(t.dur%60)).padStart(2,'0')}<small>min</small>`;
   $('sSpd').innerHTML=`${fmt(t.mov?t.dist/t.mov*3.6:0,1)}<small>km/h</small>`;
+  $('sMode').textContent=`${MODES[t.mode].ic} ${MODES[t.mode].n}`;$('sMode').title='Estimado por la velocidad entre lecturas'+(t.mode==='still'?'':` (mediana en movimiento ${fmt(t.mSpd,1)} km/h)`);
   iasCard($('iasTrip'),'IAS del recorrido',t.ias,t.avg);
   iasCard($('iasOff'),'IAS oficial (norma)',t.off,t.off.conc&&Object.fromEntries(NORM.map(k=>[k,t.off.conc[k]])));
   const worst=Math.max(t.ias.level||0,t.off.level||0);
@@ -744,7 +827,7 @@ async function matchTrip(t){
       const c=f.slice(i0,i0+MM_MAX);if(c.length<2)break;
       const q=new URLSearchParams({geometries:'geojson',overview:'full',steps:'true',tidy:'false',
         radiuses:c.map(()=>MM_RADIUS).join(';'),timestamps:c.map(p=>p.t).join(';'),access_token:TOKEN});
-      const r=await fetch(MM_URL+c.map(p=>p.ll[0].toFixed(6)+','+p.ll[1].toFixed(6)).join(';')+'?'+q);
+      const r=await fetch(MM_BASE+(MODES[t.mode]||MODES.walk).mm+'/'+c.map(p=>p.ll[0].toFixed(6)+','+p.ll[1].toFixed(6)).join(';')+'?'+q);
       const j=await r.json().catch(()=>({}));
       if(!r.ok||j.code!=='Ok'){if(j.code==='NoMatch'||j.code==='NoSegment')continue;throw new Error(j.message||j.code||('HTTP '+r.status))}
       const tp=j.tracepoints||[];
@@ -845,18 +928,29 @@ async function shareImg(){
   c.textAlign='right';c.fillStyle='#22d3ee';c.font=F(600,22,'m');c.fillText('SMAA · RECORRIDO',W-64,96);
   c.textAlign='left';c.fillStyle='#f1f5f9';c.font=F(800,60);c.fillText(dayLbl(t.pts[0].t).replace(/^./,m=>m.toUpperCase()),64,200);
   c.fillStyle='#b4c0d3';c.font=F(500,30);c.fillText(`${hm(t.pts[0].t)} – ${hm(t.pts[t.pts.length-1].t)} · ${$('dev').value} · UTC-6`,64,246);
-  // Ruta: proyección equirrectangular ajustada al recuadro, coloreada por IAS de cada tramo
+  // Ruta sobre el mapa base: imagen estática de Mapbox (dark-v11) centrada en el recorrido.
+  // Se calcula centro y zoom en Web Mercator (teselas de 512 px) para que la ruta dibujada caiga exacto sobre las calles.
   const bx={x:64,y:290,w:W-128,h:520};c.fillStyle='rgba(8,14,27,.55)';rr(c,bx.x,bx.y,bx.w,bx.h,24);c.fill();
-  const lat0=t.pts[0].ll[1]*Math.PI/180,P=t.pts.map(q=>[q.ll[0]*Math.cos(lat0),q.ll[1]]);
-  const xs=P.map(p=>p[0]),ys=P.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
-  const sc=Math.min((bx.w-120)/Math.max(1e-9,x1-x0),(bx.h-120)/Math.max(1e-9,y1-y0)),ox=bx.x+bx.w/2-(x0+x1)/2*sc,oy=bx.y+bx.h/2+(y0+y1)/2*sc;
-  const pr=q=>[q.ll[0]*Math.cos(lat0)*sc+ox,oy-q.ll[1]*sc];
+  const mx=ll=>(ll[0]+180)/360,my=ll=>{const r=ll[1]*Math.PI/180;return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2};
+  const M=t.pts.map(q=>[mx(q.ll),my(q.ll)]),X=M.map(m=>m[0]),Y=M.map(m=>m[1]);
+  const x0=Math.min(...X),x1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y),cx=(x0+x1)/2,cy=(y0+y1)/2;
+  const z=Math.min(17,Math.max(1,Math.log2(Math.min((bx.w-140)/Math.max(1e-12,x1-x0),(bx.h-140)/Math.max(1e-12,y1-y0))/512)));
+  const ws=512*2**z,pr=q=>[bx.x+bx.w/2+(mx(q.ll)-cx)*ws,bx.y+bx.h/2+(my(q.ll)-cy)*ws];
+  if(TOKEN){
+    const lon=cx*360-180,lat=Math.atan(Math.sinh(Math.PI*(1-2*cy)))*180/Math.PI;
+    const url=`https://api.mapbox.com/styles/v1/mapbox/dark-v11/static/${lon.toFixed(6)},${lat.toFixed(6)},${z.toFixed(3)},0/${bx.w}x${bx.h}@2x?access_token=${encodeURIComponent(TOKEN)}`;
+    const im=new Image();im.crossOrigin='anonymous';im.src=url;
+    const ok=await new Promise(r=>{im.onload=()=>r(true);im.onerror=()=>r(false);setTimeout(()=>r(false),8000)});
+    if(ok&&im.naturalWidth){c.save();rr(c,bx.x,bx.y,bx.w,bx.h,24);c.clip();c.drawImage(im,bx.x,bx.y,bx.w,bx.h);
+      const vg=c.createLinearGradient(0,bx.y,0,bx.y+bx.h);vg.addColorStop(0,'rgba(6,15,31,.25)');vg.addColorStop(1,'rgba(6,15,31,.05)');c.fillStyle=vg;c.fillRect(bx.x,bx.y,bx.w,bx.h);c.restore();
+      c.strokeStyle='rgba(148,163,184,.25)';c.lineWidth=2;rr(c,bx.x,bx.y,bx.w,bx.h,24);c.stroke()}
+  }
   c.lineCap='round';c.lineJoin='round';
   t.segs.forEach(s=>{const[a,b]=[pr(s.a),pr(s.b)];c.strokeStyle='rgba(0,0,0,.55)';c.lineWidth=18;c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke()});
   t.segs.forEach(s=>{const[a,b]=[pr(s.a),pr(s.b)];c.strokeStyle=catC(s.v.ias);c.lineWidth=10;c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke()});
   [[t.pts[0],'#4ade80'],[t.pts[t.pts.length-1],'#22d3ee']].forEach(([q,col])=>{const[x,y]=pr(q);c.fillStyle=col;c.strokeStyle='#fff';c.lineWidth=5;c.beginPath();c.arc(x,y,14,0,7);c.fill();c.stroke()});
   // Cifras
-  const stats=[[fmt(t.dist/1000,2),'km','DISTANCIA'],[`${Math.floor(t.dur/60)}:${String(Math.round(t.dur%60)).padStart(2,'0')}`,'min','DURACIÓN'],[fmt(t.mov?t.dist/t.mov*3.6:0,1),'km/h','VELOCIDAD']];
+  const stats=[[fmt(t.dist/1000,2),'km','DISTANCIA'],[`${Math.floor(t.dur/60)}:${String(Math.round(t.dur%60)).padStart(2,'0')}`,'min','DURACIÓN'],[fmt(t.mov?t.dist/t.mov*3.6:0,1),'km/h','VELOCIDAD · '+MODES[t.mode].n.toUpperCase()]];
   stats.forEach(([v,u,l],i)=>{const x=64+i*330;c.fillStyle='#f1f5f9';c.font=F(800,76);c.fillText(v,x,912);const w=c.measureText(v).width;c.fillStyle='#7d8ba1';c.font=F(500,28);c.fillText(u,x+w+8,912);c.font=F(600,20,'m');c.fillText(l,x,948)});
   // Tarjeta IAS
   const lv=t.ias.level;c.fillStyle=lv?catC(lv):'#334155';rr(c,64,986,W-128,128,22);c.fill();
@@ -929,7 +1023,7 @@ $('trips').addEventListener('click',e=>{const b=e.target.closest('.trip');if(b){
 const reset=()=>{lastKey='';cur=null;trips=[];$('day').value='';$('msg').hidden=false;$('msg').textContent='Cargando datos del dispositivo…';
   try{localStorage.setItem('smaa.dev',$('dev').value)}catch(e){}
   const u=new URL(location.href);u.searchParams.delete('trip');history.replaceState(null,'',u);load()};
-$('go').addEventListener('click',()=>load());$('hrs').addEventListener('change',reset);$('dev').addEventListener('change',reset);
+$('go').addEventListener('click',()=>load());$('hrs').addEventListener('change',reset);$('dev').addEventListener('change',()=>{fitPeriod();reset()});
 $('day').addEventListener('change',()=>{const l=shown();renderTrips();if(l.length&&!l.includes(cur))select(l[0],true);if(heatOn&&cur){paintMap();legend();fitHeat()}});
 $('xCsv').addEventListener('click',exportCsv);$('xGpx').addEventListener('click',exportGpx);
 $('b3d').addEventListener('click',()=>{is3D=!is3D;$('b3d').classList.toggle('on',is3D);$('b3d').setAttribute('aria-pressed',is3D);$('b3d').textContent=is3D?'3D':'2D';

@@ -55,6 +55,8 @@ python3 -m http.server 8080
 ## Dispositivo, fechas y exportar
 
 - **Dispositivo:** la lista viene de la API (`action=devices`). El elegido se guarda en el navegador y en la URL (`?device=SMAA_017&trip=<id>`), así que el enlace se puede compartir.
+- **Solo equipos con recorridos:** al abrir, la app revisa en segundo plano el historial de cada equipo (de dos en dos) y deja en la lista solo los que tienen al menos un recorrido móvil de 200 m o más: primero los de los últimos 30 días y después los que solo tienen recorridos anteriores. El resultado se guarda 6 h en el navegador. La API entrega las ~8,000 lecturas más recientes de cada equipo (≈ 7 días si reporta seguido), así que "anteriores" solo aparece en equipos que reportan poco. Si eliges un equipo cuyo último recorrido es más viejo que el periodo, el periodo se amplía solo (hay opción "Todo").
+- **Modo de transporte:** se estima por la velocidad entre lecturas con muestreo regular (≤ 30 s), sin contar paradas ni saltos de más de 150 km/h. A pie: mediana ≤ 7 km/h y p85 ≤ 11 km/h (los recorridos de SMAA_017 dan 4.5–4.7 km/h). Transporte: p90 ≥ 32 km/h, mediana ≥ 25 km/h, o p90 ≥ 22 km/h con 30 % o más de paradas. En medio: bicicleta. Menos de 100 m es "Sin desplazamiento", y con menos de 8 tramos en movimiento es "Modo sin estimar". El filtro de saltos de GPS y el perfil del ajuste a calles se adaptan al modo.
 - **Periodo y fecha:** el periodo (24 h a 30 días) define cuánto historial se baja; el selector de fecha filtra los recorridos por día (UTC-6).
 - **Exportar:** CSV con un renglón por tramo (horas UTC-6, coordenadas, distancia, promedios, IAS del tramo y oficial) más el promedio del recorrido; GPX 1.1 con un `trkseg` por fragmento y los valores de cada lectura en `<extensions>`.
 
@@ -63,7 +65,7 @@ python3 -m http.server 8080
 - **Puntos crudos:** cada lectura en su posición GPS, coloreada por concentración (sin IAS); los puntos descartados por el filtro de saltos salen en gris hueco.
 - **Mapa de calor:** celdas de 40 m con el promedio de todas las lecturas de los recorridos del periodo o fecha elegidos. Los contaminantes de la norma se colorean por IAS (indicativo); el resto por rampa de concentración.
 - **Comparar:** elige un segundo recorrido; se dibuja punteado con la misma escala de color, se superpone en el perfil y una tabla muestra métricas, IAS y promedios con la diferencia.
-- **Imagen:** resumen de 1080×1350 con la ruta, cifras, IAS y promedios en el estilo de Smability. En celular abre el menú de compartir; en escritorio se descarga.
+- **Imagen:** resumen de 1080×1350 con la ruta sobre el mapa base (Mapbox Static Images, estilo dark-v11), cifras, IAS y promedios en el estilo de Smability. En celular abre el menú de compartir; en escritorio se descarga.
 
 ## Diseño
 
