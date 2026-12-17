@@ -60,7 +60,7 @@ python3 -m http.server 8080
 
 ## Diseño
 
-Usa el estilo oscuro de pantallas del brand kit de Smability (fondo `#050A14`, acento cian `#22D3EE`, Inter y JetBrains Mono, colores del IAS de las tarjetas en vivo). En teléfono el mapa queda arriba y el panel se desplaza debajo.
+Usa el estilo oscuro de pantallas del brand kit de Smability (fondo `#050A14`, acento cian `#22D3EE`, Inter y JetBrains Mono, colores del IAS de las tarjetas en vivo). En teléfono el mapa ocupa toda la pantalla y el panel es una hoja inferior con tres alturas (resumen, media y completa): se arrastra o se toca la barra para cambiarla, y el recorrido se reencuadra en la parte visible del mapa.
 
 ## Configuración
 
