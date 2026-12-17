@@ -108,16 +108,16 @@ summary{cursor:pointer;font-weight:600;font-size:14px}
 .note{font-size:12.5px;color:var(--mute);margin:16px 0 20px;line-height:1.55}
 .note b{color:var(--ink2)}
 footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 20px 24px;border-top:1px solid var(--line);font:600 9.5px/1.3 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
-footer{flex-direction:column;align-items:stretch;gap:14px}
-.fbrand{display:flex;align-items:center;justify-content:space-between;gap:10px}
+footer{flex-direction:row;flex-wrap:nowrap;align-items:center;gap:8px}
+.fbrand{display:flex;align-items:center;flex:1 1 auto;min-width:0}
 .fbrand svg{height:18px;width:auto;opacity:.85}
+.fbrand span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 footer svg text{text-transform:none;letter-spacing:0;font-family:Arial,'Liberation Sans',Helvetica,sans-serif}
-.flinks{display:flex;flex-direction:column;gap:2px}
-.flinks a,.fsoc a{display:flex;align-items:center;gap:10px;color:var(--ink2);text-decoration:none;font:500 13.5px/1.2 var(--font);letter-spacing:0;text-transform:none;padding:8px 0;border-radius:8px}
-.flinks a:hover,.fsoc a:hover{color:var(--acc)}
-.flinks svg,.fsoc svg{width:18px;height:18px;flex:none;color:var(--acc)}
-.fsoc{display:flex;gap:8px}
-.fsoc a{width:40px;height:40px;justify-content:center;padding:0;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.flinks,.fsoc{display:flex;gap:6px;flex:none}
+.flinks a,.fsoc a{display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;color:var(--ink2);text-decoration:none;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.flinks a:hover,.fsoc a:hover{color:var(--acc);border-color:var(--acc)}
+.flinks svg,.fsoc svg{width:17px;height:17px;flex:none;color:var(--acc)}
+.flinks span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .fsoc a:focus-visible,.flinks a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .fab{position:absolute;z-index:2;display:flex;gap:8px;top:12px;left:12px;right:60px;flex-wrap:wrap}
 .fab button{background:rgba(8,14,27,.85);backdrop-filter:blur(10px);font-size:13.5px;height:38px;padding:0 12px;white-space:nowrap}
@@ -236,11 +236,11 @@ footer svg text{text-transform:none;letter-spacing:0;font-family:Arial,'Liberati
     <p class="note"><b>Cómo se calcula.</b> <b>IAS del recorrido:</b> se promedian los valores entre cada par de puntos (tramos) y se aplican los intervalos de la NOM‑172‑SEMARNAT‑2023 al promedio del recorrido. El mapa colorea cada tramo con su propio IAS. Es un indicador de exposición en movimiento. <b>IAS oficial:</b> usa todo el historial del equipo, tanto fijo como móvil, con los promedios móviles de la norma: 1 h para O₃ y NO₂, 8 h para CO y 12 h ponderado para PM. En ambos casos, el IAS definitivo es el del contaminante con la peor categoría. <b>Promedio 5 min:</b> suaviza cada punto con el promedio de los 5 minutos anteriores. H₂S, NH₃ y CH₄ no están en la norma y se reportan solo como concentración. Un gas en 0 se toma como sin lectura. Unidades: O₃, NO₂, CO y H₂S en ppb; NH₃ en ppm; CH₄ en %. Un recorrido se corta tras 10 min sin datos en modo móvil. Horas en UTC-6.</p>
   </div>
   <footer>
-    <div class="fbrand"><svg viewBox="0 0 294 100" role="img" aria-label="smability"><mask id="lgF" maskUnits="userSpaceOnUse"><rect width="100" height="93" fill="#fff"/><path d="M-2 9.2 C 36 9.2, 64 84, 102 84" fill="none" stroke="#000" stroke-width="9.5"/></mask><rect width="100" height="93" fill="#fff" mask="url(#lgF)"/><text x="103.5" y="95" fill="#fff" font-family="Arial, 'Liberation Sans', Helvetica, sans-serif" font-weight="700" font-size="40.3">smability</text></svg><span>Monitoreo de aire SMAA</span></div>
+    <div class="fbrand" title="Monitoreo de aire SMAA"><svg viewBox="0 0 294 100" role="img" aria-label="smability"><mask id="lgF" maskUnits="userSpaceOnUse"><rect width="100" height="93" fill="#fff"/><path d="M-2 9.2 C 36 9.2, 64 84, 102 84" fill="none" stroke="#000" stroke-width="9.5"/></mask><rect width="100" height="93" fill="#fff" mask="url(#lgF)"/><text x="103.5" y="95" fill="#fff" font-family="Arial, 'Liberation Sans', Helvetica, sans-serif" font-weight="700" font-size="40.3">smability</text></svg><span>Monitoreo de aire SMAA</span></div>
     <nav class="flinks" aria-label="Smability y AIreGPT">
-      <a href="https://www.smability.io" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>smability.io</span></a>
-      <a href="https://map.airegpt.ai/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zm0 0v14m6-12v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Mapa AIreGPT</span></a>
-      <a href="https://t.me/airegptcdmx_bot" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 3.5 2.8 10.7c-1 .4-1 1.6 0 1.9l4.6 1.5 1.8 5.6c.2.7 1.1.9 1.6.4l2.6-2.4 4.7 3.5c.6.4 1.4.1 1.6-.6L22.9 4.8c.2-.9-.6-1.6-1.4-1.3zM9.6 14.3l8.2-7.2-6.5 8.3-.3 2.9-1.4-4z" fill="currentColor"/></svg><span>AIreGPT en Telegram</span></a>
+      <a href="https://www.smability.io" target="_blank" rel="noopener" title="smability.io"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>smability.io</span></a>
+      <a href="https://map.airegpt.ai/" target="_blank" rel="noopener" title="Mapa AIreGPT"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zm0 0v14m6-12v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Mapa AIreGPT</span></a>
+      <a href="https://t.me/airegptcdmx_bot" target="_blank" rel="noopener" title="AIreGPT en Telegram"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 3.5 2.8 10.7c-1 .4-1 1.6 0 1.9l4.6 1.5 1.8 5.6c.2.7 1.1.9 1.6.4l2.6-2.4 4.7 3.5c.6.4 1.4.1 1.6-.6L22.9 4.8c.2-.9-.6-1.6-1.4-1.3zM9.6 14.3l8.2-7.2-6.5 8.3-.3 2.9-1.4-4z" fill="currentColor"/></svg><span>AIreGPT en Telegram</span></a>
     </nav>
     <nav class="fsoc" aria-label="Redes sociales">
       <a href="https://www.linkedin.com/company/25012983/" target="_blank" rel="noopener" aria-label="LinkedIn de Smability" title="LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 3.5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM3 9h3v12H3zm6 0h2.9v1.7c.5-.9 1.7-2 3.6-2 3.8 0 4.5 2.5 4.5 5.7V21h-3v-5.8c0-1.4 0-3.2-2-3.2s-2.3 1.5-2.3 3.1V21H9z" fill="currentColor"/></svg></a>
