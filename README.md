@@ -40,6 +40,12 @@ python3 -m http.server 8080
 4. Pulsa **Deploy**. En un minuto tendrás una URL tipo `https://<nombre>.netlify.app`.
 5. Cada cambio que llegue a `main` vuelve a publicar el sitio solo.
 
+## Saltos de GPS y ajuste a calles
+
+- Un tramo entre dos lecturas se descarta (no se dibuja ni entra en promedios, distancia o IAS) si mide más de `JUMP_M` (150 m) o si implica más de `JUMP_KMH` (25 km/h) con al menos `JUMP_MIN_M` (40 m). El recorrido sigue en el siguiente punto válido.
+- Los puntos aislados (ida y vuelta del GPS) y los fragmentos sueltos de menos de 3 puntos o 20 m se quitan. Arriba del recorrido se indica cuántos puntos y saltos se descartaron.
+- El botón **Calles** ajusta la ruta a la red peatonal con Map Matching de Mapbox (perfil a pie, radio de 25 m). Vuelve a pulsarlo para ver la ruta filtrada sin ajuste. Usa el mismo token de Mapbox.
+
 ## Configuración
 
 Al inicio del script de `index.html`:

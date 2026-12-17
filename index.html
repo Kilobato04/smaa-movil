@@ -144,6 +144,7 @@ summary{cursor:pointer;font-weight:600;font-size:14px}
     <button id="b3d" class="on" aria-pressed="true">3D</button>
     <button id="bSm" aria-pressed="false" title="Suaviza los valores con un promedio móvil de 5 minutos">Promedio 5 min</button>
     <button id="bPlay">▶ Recorrer</button>
+    <button id="bMM" aria-pressed="false" title="Ajusta la ruta a las calles con Map Matching de Mapbox">Calles: no</button>
     <button id="bFit">Centrar</button>
   </div>
   <div class="legend" id="legend"></div>
@@ -160,6 +161,12 @@ summary{cursor:pointer;font-weight:600;font-size:14px}
 const TOKEN=(window.SMAA_CONFIG&&window.SMAA_CONFIG.mapboxToken)||'';
 const API='https://jciiy1ok97.execute-api.us-east-1.amazonaws.com/default/getData';
 const REFRESH_MS=60000,GAP_S=600,SMOOTH_S=300,H=3600;
+// Saltos de GPS: un tramo se descarta (no se dibuja ni se promedia) si mide más de JUMP_M
+// o si implica más de JUMP_KMH con al menos JUMP_MIN_M. Calibrado con SMAA_017: el 95 % de
+// los tramos mide menos de 40 m y va a menos de 9 km/h; los saltos falsos van de 97 m a 2.5 km.
+const JUMP_M=150,JUMP_KMH=25,JUMP_MIN_M=40;
+// Map Matching de Mapbox (perfil a pie): hasta 100 puntos por petición.
+const MM_URL='https://api.mapbox.com/matching/v5/mapbox/walking/',MM_MAX=100,MM_RADIUS=25;
 const S=window.SMAAIAS;
 const NORM=['pm25','pm10','o3','no2','co'];
 const GAS=['o3','no2','co','so2'];
@@ -188,7 +195,8 @@ const darkTxt=l=>l===4||l===5;
 function hav(a,b){const R=6371000,r=Math.PI/180,dLa=(b[1]-a[1])*r,dLo=(b[0]-a[0])*r;const s=Math.sin(dLa/2)**2+Math.cos(a[1]*r)*Math.cos(b[1]*r)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(s))}
 const mean=a=>{const b=a.filter(x=>x!=null);return b.length?b.reduce((s,x)=>s+x,0)/b.length:null};
 
-let all=[],trips=[],cur=null,varK='pm25',is3D=true,smooth=false,play=null,lastKey='';
+let all=[],trips=[],cur=null,varK='pm25',is3D=true,smooth=false,play=null,lastKey='',matchOn=false;
+const mmCache=new Map();
 
 // ---------- Datos ----------
 async function load(){
@@ -214,26 +222,50 @@ function build(raw,h){
   all=raw.filter(r=>num(r.timestamp)).sort((a,b)=>a.timestamp-b.timestamp);
   const since=Date.now()/1000-h*H;
   const pts=all.filter(r=>r.mode==1&&typeof r.gps==='string').map(r=>{const[la,lo]=r.gps.split(',').map(Number);return{r,t:r.timestamp,ll:[lo,la]}})
-    .filter(p=>num(p.ll[0])&&num(p.ll[1])&&Math.abs(p.ll[0])>0.01);
+    .filter((p,i,A)=>num(p.ll[0])&&num(p.ll[1])&&Math.abs(p.ll[0])>0.01&&!(i&&A[i-1].t===p.t));
   const out=[];let t=null;
   for(const p of pts){if(!t||p.t-t.pts[t.pts.length-1].t>GAP_S){t={pts:[]};out.push(t)}t.pts.push(p)}
-  trips=out.filter(t=>t.pts.length>=2&&t.pts[t.pts.length-1].t>=since).map(prep).reverse();
+  trips=out.filter(t=>t.pts.length>=2&&t.pts[t.pts.length-1].t>=since).map(t=>prep({id:t.pts[0].t,pts:t.pts}))
+    .filter(t=>t.segs.length).reverse();
   const keep=cur&&trips.find(t=>t.id===cur.id);
   const key=trips.map(t=>t.id+':'+t.pts.length).join('|');
   renderTrips();
   if(key!==lastKey){lastKey=key;select(keep||trips[0],!keep)}
 }
+// Un tramo es salto si es demasiado largo o implica una velocidad imposible a pie.
+function isJump(a,b){const d=hav(a.ll,b.ll),dt=Math.max(1,b.t-a.t);return d>JUMP_M||(d>JUMP_MIN_M&&d/dt*3.6>JUMP_KMH)}
+// Quita los puntos aislados (saltos de ida y vuelta, o un punto suelto al inicio o al final):
+// un punto se queda solo si al menos uno de sus tramos vecinos es válido. Al quitarlo, sus vecinos
+// se vuelven a unir y se revisan otra vez.
+function cleanPts(p){
+  for(let pass=0;pass<5;pass++){
+    const ok=p.map((q,i)=>(i>0&&!isJump(p[i-1],q))||(i<p.length-1&&!isJump(q,p[i+1])));
+    const n=p.filter((q,i)=>ok[i]);
+    if(n.length===p.length)break;
+    p=n;
+  }
+  // Parte en fragmentos continuos y descarta los fragmentos sueltos (menos de 3 puntos o menos de
+  // 20 m de recorrido), típicos del GPS al arrancar; el fragmento más largo siempre se conserva.
+  const fr=[];p.forEach((q,i)=>{if(!i||isJump(p[i-1],q))fr.push({p:[],len:0});const f=fr[fr.length-1];if(f.p.length)f.len+=hav(f.p[f.p.length-1].ll,q.ll);f.p.push(q)});
+  const big=fr.reduce((a,f)=>f.len>a.len?f:a,fr[0]);
+  return fr.filter(f=>f===big||(f.p.length>=3&&f.len>=20)).flatMap(f=>f.p);
+}
 function prep(t){
-  const p=t.pts;let dist=0;
+  const raw=t.pts.length,p=cleanPts(t.pts);t.pts=p;
+  let dist=0,cuts=0;
   p.forEach((q,i)=>{
     q.v={};VARS.forEach(x=>q.v[x.k]=val(q.r,x.k));
     const w=p.filter(o=>o.t<=q.t&&o.t>q.t-SMOOTH_S); // ventana móvil de 5 min hacia atrás
     q.s={};VARS.forEach(x=>q.s[x.k]=mean(w.map(o=>val(o.r,x.k))));
-    if(i)dist+=hav(p[i-1].ll,q.ll);q.dist=dist;
+    q.frag=i?p[i-1].frag:0;
+    if(i&&isJump(p[i-1],q)){q.frag++;cuts++}else if(i)dist+=hav(p[i-1].ll,q.ll);
+    q.dist=dist;
   });
   const segs=[];
   for(let i=1;i<p.length;i++){
-    const a=p[i-1],b=p[i],s={a,b,i,len:b.dist-a.dist,dt:b.t-a.t,v:{},s:{}};
+    const a=p[i-1],b=p[i];
+    if(a.frag!==b.frag)continue; // salto: no se dibuja ni entra en promedios
+    const s={a,b,i,len:b.dist-a.dist,dt:b.t-a.t,v:{},s:{}};
     VARS.forEach(x=>{s.v[x.k]=mean([a.v[x.k],b.v[x.k]]);s.s[x.k]=mean([a.s[x.k],b.s[x.k]])});
     const I=defOf(s.v),Is=defOf(s.s);s.v.ias=I.level;s.by=I.responsible;s.s.ias=Is.level;s.sby=Is.responsible;
     s.off=official(b.t);
@@ -242,7 +274,8 @@ function prep(t){
   const avg={},mx={};
   VARS.forEach(x=>{let sw=0,sv=0,m=null;segs.forEach(s=>{const v=s.v[x.k],w=s.dt||1;if(v!=null){sw+=w;sv+=v*w;m=m==null?v:Math.max(m,v)}});avg[x.k]=sw?sv/sw:null;mx[x.k]=m});
   const exp={1:0,2:0,3:0,4:0,5:0,0:0};segs.forEach(s=>exp[s.v.ias||0]+=s.dt);
-  return{id:p[0].t,pts:p,segs,dist,dur:p[p.length-1].t-p[0].t,avg,mx,ias:defOf(avg),off:official(p[p.length-1].t),exp};
+  const mov=segs.reduce((a,s)=>a+s.dt,0);
+  return{id:t.id,pts:p,segs,dist,dur:p[p.length-1].t-p[0].t,mov,avg,mx,ias:defOf(avg),off:official(p[p.length-1].t),exp,dropped:raw-p.length,cuts};
 }
 
 // ---------- IAS oficial (promedios móviles NOM-172) ----------
@@ -261,7 +294,7 @@ function official(t){
 
 // ---------- UI ----------
 function renderTrips(){
-  $('trips').innerHTML=trips.map((t,i)=>`<button class="trip${cur&&cur.id===t.id?' on':''}" data-i="${i}"><b>${tfmt(t.id)}</b><small>${fmt(t.dist/1000,2)} km · ${Math.round(t.dur/60)} min</small></button>`).join('');
+  $('trips').innerHTML=trips.map((t,i)=>`<button class="trip${cur&&cur.id===t.id?' on':''}" data-i="${i}"><b>${tfmt(t.pts[0].t)}</b><small>${fmt(t.dist/1000,2)} km · ${Math.round(t.dur/60)} min</small></button>`).join('');
 }
 function iasCard(el,title,r,conc){
   const l=r.level,k=r.responsible;
@@ -271,10 +304,11 @@ function iasCard(el,title,r,conc){
 }
 function select(t,fit){
   if(!t)return;cur=t;stopPlay();renderTrips();
-  $('when').textContent=`${tfmt(t.pts[0].t)} – ${hm(t.pts[t.pts.length-1].t)} · ${t.pts.length} puntos GPS`;
+  const fx=t.dropped||t.cuts?` · ${[t.dropped?`${t.dropped} punto${t.dropped>1?'s':''} fuera de ruta`:'',t.cuts?`${t.cuts} salto${t.cuts>1?'s':''} sin dibujar`:''].filter(Boolean).join(', ')}`:'';
+  $('when').textContent=`${tfmt(t.pts[0].t)} – ${hm(t.pts[t.pts.length-1].t)} · ${t.pts.length} puntos GPS${fx}`;
   $('sDist').innerHTML=`${fmt(t.dist/1000,2)}<small>km</small>`;
   $('sDur').innerHTML=`${Math.floor(t.dur/60)}:${String(Math.round(t.dur%60)).padStart(2,'0')}<small>min</small>`;
-  $('sSpd').innerHTML=`${fmt(t.dur?t.dist/t.dur*3.6:0,1)}<small>km/h</small>`;
+  $('sSpd').innerHTML=`${fmt(t.mov?t.dist/t.mov*3.6:0,1)}<small>km/h</small>`;
   iasCard($('iasTrip'),'IAS del recorrido',t.ias,t.avg);
   iasCard($('iasOff'),'IAS oficial (norma)',t.off,t.off.conc&&Object.fromEntries(NORM.map(k=>[k,t.off.conc[k]])));
   const worst=Math.max(t.ias.level||0,t.off.level||0);
@@ -282,7 +316,7 @@ function select(t,fit){
   const L=[1,2,3,4,5,0].filter(l=>t.exp[l]),tot=L.reduce((a,l)=>a+t.exp[l],0)||1;
   $('exp').innerHTML=L.map(l=>`<i style="width:${t.exp[l]/tot*100}%;background:${catC(l)}"></i>`).join('');
   $('expl').innerHTML=L.map(l=>`<span><b style="background:${catC(l)}"></b>${l?catN(l):'Sin datos'} ${Math.max(1,Math.round(t.exp[l]/60))} min</span>`).join('');
-  renderVar();drawMap(fit);renderTable();
+  renderVar();drawMap(fit);renderTable();ensureMatch();
 }
 function renderVars(){
   const t=cur,pill=l=>l?`<span class="pill" style="background:${catC(l)}" title="${catN(l)}"></span>`:'<small>—</small>';
@@ -382,16 +416,19 @@ function paintMap(){
   const t=cur;if(!t)return;
   const[mn,mx]=varK==='ias'?[1,5]:range();
   const segF=[],wallF=[];
+  const mm=matchOn&&mmCache.get(mmKey(t));
   t.segs.forEach((s,i)=>{
-    const x=sv(s,varK),color=colorFor(varK,x,mn,mx);
-    segF.push({type:'Feature',properties:{color,s:i},geometry:{type:'LineString',coordinates:[s.a.ll,s.b.ll]}});
+    const x=sv(s,varK),color=colorFor(varK,x,mn,mx),g=geomOf(s,mm);
+    segF.push({type:'Feature',properties:{color,s:i},geometry:{type:'LineString',coordinates:g}});
     if(x==null||s.len<0.5)return;
     const f=mx>mn?(x-mn)/(mx-mn):.5;
-    wallF.push({type:'Feature',properties:{color,h:12+f*230,s:i},geometry:{type:'Polygon',coordinates:wall(s.a.ll,s.b.ll,4)}});
+    for(let j=1;j<g.length;j++)if(hav(g[j-1],g[j])>0.3)
+      wallF.push({type:'Feature',properties:{color,h:12+f*230,s:i},geometry:{type:'Polygon',coordinates:wall(g[j-1],g[j],4)}});
   });
   map.getSource('segs').setData({type:'FeatureCollection',features:segF});
   map.getSource('walls').setData({type:'FeatureCollection',features:wallF});
-  map.getSource('ends').setData({type:'FeatureCollection',features:[{c:'#2fd36b',p:t.pts[0]},{c:'#ff5a1f',p:t.pts[t.pts.length-1]}].map(e=>({type:'Feature',properties:{c:e.c},geometry:{type:'Point',coordinates:e.p.ll}}))});
+  const ll=q=>(mm&&mm.snap[q.t])||q.ll;
+  map.getSource('ends').setData({type:'FeatureCollection',features:[{c:'#2fd36b',p:t.pts[0]},{c:'#ff5a1f',p:t.pts[t.pts.length-1]}].map(e=>({type:'Feature',properties:{c:e.c},geometry:{type:'Point',coordinates:ll(e.p)}}))});
   map.setLayoutProperty('walls','visibility',is3D?'visible':'none');
 }
 function drawMap(fit){if(!mapReady){pending=()=>drawMap(fit);return}paintMap();if(fit)fitTrip()}
@@ -399,13 +436,64 @@ function fitTrip(){const b=new mapboxgl.LngLatBounds();cur.pts.forEach(p=>b.exte
 function hover(s,pt){
   const tip=$('tip'),line=document.querySelector('#prof #cur');
   if(!s){tip.style.display='none';marker.remove();if(line)line.setAttribute('opacity',0);return}
-  const p=s.b;marker.setLngLat(p.ll).addTo(map);
+  const p=s.b,mm=matchOn&&mmCache.get(mmKey(cur));marker.setLngLat((mm&&mm.snap[p.t])||p.ll).addTo(map);
   const v=V[varK],x=sv(s,varK),il=sv(s,'ias');
   const shown=varK==='ias'?catN(x):fmt(x,v.d)+' '+v.u;
   tip.innerHTML=`<b>${hm(p.t)}</b> · km ${fmt(p.dist/1000,2)}<br>${v.n}: <b>${shown}</b>${smooth?' (5 min)':''}<br>Temp ${fmt(s.v.temperature,1)} °C · Hum ${fmt(s.v.humidity)} %<br><i style="background:${catC(il)}"></i>IAS tramo: <b>${catN(il)}</b><br><i style="background:${catC(s.off.level)}"></i>IAS oficial: <b>${catN(s.off.level)}</b>`;
   const sp=pt||map.project(p.ll);tip.style.display='block';
   tip.style.left=Math.max(8,Math.min(sp.x+14,map.getContainer().clientWidth-190))+'px';tip.style.top=Math.max(8,sp.y-120)+'px';
   if(line){const W=$('prof').clientWidth,X=44+p.dist/Math.max(1,cur.dist)*(W-56);line.setAttribute('x1',X);line.setAttribute('x2',X);line.setAttribute('opacity',.8)}
+}
+
+// ---------- Map Matching (ajuste a calles) ----------
+const mmKey=t=>t.id+':'+t.pts.length;
+// Geometría de un tramo: la línea recta entre lecturas, o la ruta por calles si hay matching.
+function geomOf(s,mm){
+  if(!mm)return[s.a.ll,s.b.ll];
+  const g=mm.legs[s.a.t+'>'+s.b.t];if(g&&g.length>1)return g;
+  const a=mm.snap[s.a.t],b=mm.snap[s.b.t];return[a||s.a.ll,b||s.b.ll];
+}
+// Pide el matching por fragmento continuo (sin saltos), en bloques de hasta 100 puntos que se
+// enciman un punto. Cada leg de la respuesta une dos lecturas consecutivas.
+async function matchTrip(t){
+  const k=mmKey(t);if(mmCache.has(k))return mmCache.get(k);
+  const frags=[];t.pts.forEach(q=>{(frags[q.frag]||(frags[q.frag]=[])).push(q)});
+  const res={snap:{},legs:{}};
+  for(const f of frags.filter(f=>f&&f.length>=2)){
+    for(let i0=0;i0<f.length-1;i0+=MM_MAX-1){
+      const c=f.slice(i0,i0+MM_MAX);if(c.length<2)break;
+      const q=new URLSearchParams({geometries:'geojson',overview:'full',steps:'true',tidy:'false',
+        radiuses:c.map(()=>MM_RADIUS).join(';'),timestamps:c.map(p=>p.t).join(';'),access_token:TOKEN});
+      const r=await fetch(MM_URL+c.map(p=>p.ll[0].toFixed(6)+','+p.ll[1].toFixed(6)).join(';')+'?'+q);
+      const j=await r.json().catch(()=>({}));
+      if(!r.ok||j.code!=='Ok'){if(j.code==='NoMatch'||j.code==='NoSegment')continue;throw new Error(j.message||j.code||('HTTP '+r.status))}
+      const tp=j.tracepoints||[];
+      tp.forEach((x,i)=>{if(x)res.snap[c[i].t]=x.location});
+      for(let i=1;i<c.length;i++){
+        const a=tp[i-1],b=tp[i];
+        if(!a||!b||a.matchings_index!==b.matchings_index||b.waypoint_index!==a.waypoint_index+1)continue;
+        const leg=j.matchings[a.matchings_index].legs[a.waypoint_index];if(!leg)continue;
+        const g=[];leg.steps.forEach(st=>st.geometry.coordinates.forEach(xy=>{const l=g[g.length-1];if(!l||l[0]!==xy[0]||l[1]!==xy[1])g.push(xy)}));
+        if(g.length>1)res.legs[c[i-1].t+'>'+c[i].t]=g;
+      }
+    }
+  }
+  mmCache.set(k,res);return res;
+}
+function setMatchBtn(on,busy){const b=$('bMM');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.textContent=busy?'Ajustando…':on?'Calles: sí':'Calles: no';b.disabled=!!busy}
+async function toggleMatch(){
+  if(matchOn){matchOn=false;setMatchBtn(false);if(cur)paintMap();return}
+  if(!cur)return;
+  setMatchBtn(false,true);
+  try{await matchTrip(cur);matchOn=true;setMatchBtn(true);paintMap()}
+  catch(e){setMatchBtn(false);$('msg').hidden=false;$('msg').textContent='No se pudo ajustar a calles ('+e.message+').';setTimeout(()=>{$('msg').hidden=true},5000)}
+}
+// Al cambiar de recorrido con el ajuste activo, se pide el matching del nuevo.
+async function ensureMatch(){
+  if(!matchOn||!cur||mmCache.has(mmKey(cur)))return;
+  setMatchBtn(true,true);
+  try{await matchTrip(cur)}catch(e){matchOn=false}
+  setMatchBtn(matchOn);paintMap();
 }
 
 // ---------- Recorrer ----------
@@ -431,6 +519,7 @@ $('b3d').addEventListener('click',()=>{is3D=!is3D;$('b3d').classList.toggle('on'
 $('bSm').addEventListener('click',()=>{smooth=!smooth;$('bSm').classList.toggle('on',smooth);$('bSm').setAttribute('aria-pressed',smooth);if(cur)renderVar()});
 $('bPlay').addEventListener('click',()=>play?stopPlay():startPlay());
 $('bFit').addEventListener('click',()=>cur&&fitTrip());
+$('bMM').addEventListener('click',toggleMatch);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 
 load();
