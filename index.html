@@ -223,6 +223,7 @@ footer svg{height:18px;width:auto;opacity:.8}
   <div class="fab">
     <button id="b3d" class="on" aria-pressed="true">3D</button>
     <button id="bSoft" class="on" aria-pressed="true" title="Alterna el perfil 3D entre curva suave y bloques por tramo">Perfil: suave</button>
+    <button id="bRaw" aria-pressed="false" title="Muestra cada lectura como punto con su concentración, sin IAS">Puntos crudos</button>
     <button id="bSm" aria-pressed="false" title="Suaviza los valores con un promedio móvil de 5 minutos">Promedio 5 min</button>
     <button id="bPlay">▶ Recorrer</button>
     <button id="bMM" aria-pressed="false" title="Ajusta la ruta a las calles con Map Matching de Mapbox">Calles: no</button>
@@ -285,7 +286,7 @@ const darkTxt=l=>l===4||l===5;
 function hav(a,b){const R=6371000,r=Math.PI/180,dLa=(b[1]-a[1])*r,dLo=(b[0]-a[0])*r;const s=Math.sin(dLa/2)**2+Math.cos(a[1]*r)*Math.cos(b[1]*r)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(s))}
 const mean=a=>{const b=a.filter(x=>x!=null);return b.length?b.reduce((s,x)=>s+x,0)/b.length:null};
 
-let all=[],trips=[],cur=null,varK='pm25',is3D=true,smooth=false,soft=true,play=null,lastKey='',matchOn=false;
+let all=[],trips=[],cur=null,varK='pm25',is3D=true,smooth=false,soft=true,rawOn=false,play=null,lastKey='',matchOn=false;
 const mmCache=new Map();
 
 // ---------- Datos ----------
@@ -361,7 +362,7 @@ function cleanPts(p){
   return fr.filter(f=>f===big||(f.p.length>=3&&f.len>=20)).flatMap(f=>f.p);
 }
 function prep(t){
-  const raw=t.pts.length,p=cleanPts(t.pts);t.pts=p;
+  const all0=t.pts,raw=all0.length,p=cleanPts(all0);t.pts=p;
   let dist=0,cuts=0;
   p.forEach((q,i)=>{
     q.v={};VARS.forEach(x=>q.v[x.k]=val(q.r,x.k));
@@ -385,7 +386,7 @@ function prep(t){
   VARS.forEach(x=>{let sw=0,sv=0,m=null;segs.forEach(s=>{const v=s.v[x.k],w=s.dt||1;if(v!=null){sw+=w;sv+=v*w;m=m==null?v:Math.max(m,v)}});avg[x.k]=sw?sv/sw:null;mx[x.k]=m});
   const exp={1:0,2:0,3:0,4:0,5:0,0:0};segs.forEach(s=>exp[s.v.ias||0]+=s.dt);
   const mov=segs.reduce((a,s)=>a+s.dt,0);
-  return{id:t.id,pts:p,segs,dist,dur:p[p.length-1].t-p[0].t,mov,avg,mx,ias:defOf(avg),off:official(p[p.length-1].t),exp,dropped:raw-p.length,cuts};
+  return{id:t.id,pts:p,segs,dist,dur:p[p.length-1].t-p[0].t,mov,avg,mx,ias:defOf(avg),off:official(p[p.length-1].t),exp,dropped:raw-p.length,cuts,drop:all0.filter(q=>!p.includes(q))};
 }
 
 // ---------- IAS oficial (promedios móviles NOM-172) ----------
@@ -470,6 +471,8 @@ function renderVar(){
   drawProfile();paintMap();legend();
 }
 function legend(){
+  if(rawOn&&cur){const v=V[rawK()],[a,b]=rawRange();
+    $('legend').innerHTML=`<b>${v.n}</b> (${v.u}) · lectura por punto<div class="sw">${RAMP.map(c=>`<i style="background:${c}"></i>`).join('')}</div><div class="ends"><span>${fmt(a,v.d)}</span><span>${fmt(b,v.d)}</span></div>${cur.drop.length?`<div class="ends"><span>○ ${cur.drop.length} descartado${cur.drop.length>1?'s':''}</span></div>`:''}`;return}
   const v=V[varK];
   if(varK==='ias'||NORM.includes(varK)){
     $('legend').innerHTML=`<b>${v.n}</b>${v.u?' ('+v.u+')':''} · color por IAS<div class="sw">${CATS.map(c=>`<i style="background:${c.color}"></i>`).join('')}</div><div class="ends"><span>Buena</span><span>Ext. mala</span></div>${is3D?'<div class="ends"><span>Altura: picos y valles del recorrido</span></div>':''}`;
@@ -525,6 +528,11 @@ map.on('load',()=>{
   map.addLayer({id:'casing',type:'line',source:'segs',paint:{'line-color':'#000','line-width':10,'line-opacity':.45},layout:{'line-cap':'round','line-join':'round'}});
   map.addLayer({id:'line',type:'line',source:'segs',paint:{'line-color':['get','color'],'line-width':6},layout:{'line-cap':'round','line-join':'round'}});
   map.addLayer({id:'walls',type:'fill-extrusion',source:'walls',paint:{'fill-extrusion-color':['get','color'],'fill-extrusion-height':['get','h'],'fill-extrusion-base':0,'fill-extrusion-opacity':.85}});
+  // Datos crudos: un círculo por lectura (descartadas en gris hueco) y su valor en texto al acercarse.
+  map.addSource('pts',{type:'geojson',data:fc});
+  map.addLayer({id:'ptsDrop',type:'circle',source:'pts',filter:['==',['get','drop'],1],layout:{visibility:'none'},paint:{'circle-radius':['interpolate',['linear'],['zoom'],12,2.5,17,6],'circle-color':'rgba(0,0,0,0)','circle-stroke-color':'#7d8ba1','circle-stroke-width':1.5}});
+  map.addLayer({id:'ptsC',type:'circle',source:'pts',filter:['==',['get','drop'],0],layout:{visibility:'none'},paint:{'circle-radius':['interpolate',['linear'],['zoom'],12,3,17,8],'circle-color':['get','color'],'circle-stroke-color':'#050a14','circle-stroke-width':1}});
+  map.addLayer({id:'ptsL',type:'symbol',source:'pts',minzoom:16,filter:['==',['get','drop'],0],layout:{visibility:'none','text-field':['get','label'],'text-size':11,'text-offset':[0,-1.2],'text-allow-overlap':false,'text-font':['DIN Pro Medium','Arial Unicode MS Regular']},paint:{'text-color':'#f1f5f9','text-halo-color':'#050a14','text-halo-width':1.4}});
   map.addLayer({id:'ends',type:'circle',source:'ends',paint:{'circle-radius':7,'circle-color':['get','c'],'circle-stroke-color':'#fff','circle-stroke-width':2}});
   mapReady=true;if(pending){const f=pending;pending=null;f()}
   for(const id of['line','walls']){
@@ -533,7 +541,13 @@ map.on('load',()=>{
     // En pantallas táctiles no hay "hover": un toque muestra el popup del tramo.
     map.on('click',id,e=>{const s=cur&&cur.segs[e.features[0].properties.s];if(s)hover(s,e.point)});
   }
-  map.on('click',e=>{if(!map.queryRenderedFeatures(e.point,{layers:['line','walls']}).length)hover(null)});
+  for(const id of['ptsC','ptsDrop']){
+    const q=e=>{const f=e.features[0].properties;return f.drop?cur.drop[f.i]:cur.pts[f.i]};
+    map.on('mousemove',id,e=>{map.getCanvas().style.cursor='pointer';hoverPt(q(e),e.point,e.features[0].properties.drop)});
+    map.on('mouseleave',id,()=>{map.getCanvas().style.cursor='';hover(null)});
+    map.on('click',id,e=>hoverPt(q(e),e.point,e.features[0].properties.drop));
+  }
+  map.on('click',e=>{if(!map.queryRenderedFeatures(e.point,{layers:['line','walls','ptsC','ptsDrop']}).length)hover(null)});
 });
 function wall(a,b,w){
   const lat=(a[1]+b[1])/2*Math.PI/180,mx=1/(111320*Math.cos(lat)),my=1/110540;
@@ -584,12 +598,33 @@ function paintMap(){
   map.getSource('walls').setData({type:'FeatureCollection',features:wallF});
   const ll=q=>(mm&&mm.snap[q.t])||q.ll;
   map.getSource('ends').setData({type:'FeatureCollection',features:[{c:'#4ade80',p:t.pts[0]},{c:'#22d3ee',p:t.pts[t.pts.length-1]}].map(e=>({type:'Feature',properties:{c:e.c},geometry:{type:'Point',coordinates:ll(e.p)}}))});
-  map.setLayoutProperty('walls','visibility',is3D?'visible':'none');
+  map.setLayoutProperty('walls','visibility',is3D&&!rawOn?'visible':'none');
+  ['casing','line'].forEach(id=>map.setLayoutProperty(id,'visibility',rawOn?'none':'visible'));
+  ['ptsC','ptsDrop','ptsL'].forEach(id=>map.setLayoutProperty(id,'visibility',rawOn?'visible':'none'));
+  if(rawOn){
+    const k=rawK(),[a,b]=rawRange(),d=V[k].d;
+    const f=(q,i,drop)=>{const x=drop?val(q.r,k):q.v[k];return{type:'Feature',properties:{i,drop:drop?1:0,color:rawColor(x,a,b),label:x==null?'':fmt(x,d)},geometry:{type:'Point',coordinates:q.ll}}};
+    map.getSource('pts').setData({type:'FeatureCollection',features:[...t.pts.map((q,i)=>f(q,i,0)),...t.drop.map((q,i)=>f(q,i,1))]});
+  }
+}
+// ---------- Datos crudos ----------
+// En modo puntos no hay IAS: si estaba elegido, se muestra PM2.5. El color va por concentración (mín. a máx. del recorrido).
+const rawK=()=>varK==='ias'?'pm25':varK;
+function rawRange(){const a=cur.pts.map(q=>q.v[rawK()]).filter(x=>x!=null);return a.length?[Math.min(...a),Math.max(...a)]:[0,1]}
+function rawColor(x,a,b){if(x==null)return NONE;const f=b>a?(x-a)/(b-a):.5;return RAMP[Math.min(RAMP.length-1,Math.floor(f*RAMP.length))]}
+function hoverPt(q,pt,drop){
+  const tip=$('tip');if(!q)return hover(null);
+  marker.setLngLat(q.ll).addTo(map);
+  const k=rawK(),v=V[k],x=drop?val(q.r,k):q.v[k],g=kk=>drop?val(q.r,kk):q.v[kk];
+  const others=VARS.filter(o=>o.k!==k&&g(o.k)!=null).map(o=>`${o.n} ${fmt(g(o.k),o.d)} <small>${o.u}</small>`).join(' · ');
+  tip.innerHTML=`<b>${hms(q.t)}</b> <small>UTC-6</small>${drop?'<br><small>PUNTO DESCARTADO (FUERA DE RUTA)</small>':''}<br>${v.n}: <b>${fmt(x,v.d)} ${v.u}</b><br><span style="font-size:11.5px;color:var(--ink2)">${others}</span>`;
+  const sp=pt||map.project(q.ll);tip.style.display='block';
+  tip.style.left=Math.max(8,Math.min(sp.x+14,map.getContainer().clientWidth-250))+'px';tip.style.top=Math.max(8,sp.y-130)+'px';
 }
 function clearMap(){
   cur=null;renderTrips();hover(null);
   if(!mapReady)return;const fc={type:'FeatureCollection',features:[]};
-  ['segs','walls','ends'].forEach(id=>map.getSource(id).setData(fc));
+  ['segs','walls','ends','pts'].forEach(id=>map.getSource(id).setData(fc));
 }
 function drawMap(fit){if(!mapReady){pending=()=>drawMap(fit);return}paintMap();if(fit)fitTrip()}
 function fitTrip(){const b=new mapboxgl.LngLatBounds();cur.pts.forEach(p=>b.extend(p.ll));map.fitBounds(b,{padding:mapPad(),pitch:is3D?60:0,bearing:is3D?-20:0,duration:900,maxZoom:17})}
@@ -750,8 +785,11 @@ $('go').addEventListener('click',()=>load());$('hrs').addEventListener('change',
 $('day').addEventListener('change',()=>{const l=shown();renderTrips();if(l.length&&!l.includes(cur))select(l[0],true)});
 $('xCsv').addEventListener('click',exportCsv);$('xGpx').addEventListener('click',exportGpx);
 $('b3d').addEventListener('click',()=>{is3D=!is3D;$('b3d').classList.toggle('on',is3D);$('b3d').setAttribute('aria-pressed',is3D);$('b3d').textContent=is3D?'3D':'2D';
-  if(mapReady)map.setLayoutProperty('walls','visibility',is3D?'visible':'none');map.easeTo({pitch:is3D?60:0,bearing:is3D?-20:0,duration:700});legend()});
+  if(mapReady)map.setLayoutProperty('walls','visibility',is3D&&!rawOn?'visible':'none');map.easeTo({pitch:is3D?60:0,bearing:is3D?-20:0,duration:700});legend()});
 $('bSoft').addEventListener('click',()=>{soft=!soft;$('bSoft').classList.toggle('on',soft);$('bSoft').setAttribute('aria-pressed',soft);$('bSoft').textContent=soft?'Perfil: suave':'Perfil: bloques';if(cur)paintMap()});
+$('bRaw').addEventListener('click',()=>{rawOn=!rawOn;$('bRaw').classList.toggle('on',rawOn);$('bRaw').setAttribute('aria-pressed',rawOn);
+  if(rawOn&&is3D){is3D=false;$('b3d').classList.remove('on');$('b3d').setAttribute('aria-pressed',false);$('b3d').textContent='2D';if(mapReady)map.easeTo({pitch:0,bearing:0,duration:700})}
+  hover(null);if(cur)renderVar()});
 $('bSm').addEventListener('click',()=>{smooth=!smooth;$('bSm').classList.toggle('on',smooth);$('bSm').setAttribute('aria-pressed',smooth);if(cur)renderVar()});
 $('bPlay').addEventListener('click',()=>{if(play)return stopPlay();if(isMobile())setSheet('peek');startPlay()});
 $('bFit').addEventListener('click',()=>cur&&fitTrip());
