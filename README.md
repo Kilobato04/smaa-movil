@@ -58,6 +58,13 @@ python3 -m http.server 8080
 - **Periodo y fecha:** el periodo (24 h a 30 días) define cuánto historial se baja; el selector de fecha filtra los recorridos por día (UTC-6).
 - **Exportar:** CSV con un renglón por tramo (horas UTC-6, coordenadas, distancia, promedios, IAS del tramo y oficial) más el promedio del recorrido; GPX 1.1 con un `trkseg` por fragmento y los valores de cada lectura en `<extensions>`.
 
+## Puntos crudos, mapa de calor, comparar e imagen
+
+- **Puntos crudos:** cada lectura en su posición GPS, coloreada por concentración (sin IAS); los puntos descartados por el filtro de saltos salen en gris hueco.
+- **Mapa de calor:** celdas de 40 m con el promedio de todas las lecturas de los recorridos del periodo o fecha elegidos. Los contaminantes de la norma se colorean por IAS (indicativo); el resto por rampa de concentración.
+- **Comparar:** elige un segundo recorrido; se dibuja punteado con la misma escala de color, se superpone en el perfil y una tabla muestra métricas, IAS y promedios con la diferencia.
+- **Imagen:** resumen de 1080×1350 con la ruta, cifras, IAS y promedios en el estilo de Smability. En celular abre el menú de compartir; en escritorio se descarga.
+
 ## Diseño
 
 Usa el estilo oscuro de pantallas del brand kit de Smability (fondo `#050A14`, acento cian `#22D3EE`, Inter y JetBrains Mono, colores del IAS de las tarjetas en vivo). En teléfono el mapa ocupa toda la pantalla y el panel es una hoja inferior con tres alturas (resumen, media y completa): se arrastra o se toca la barra para cambiarla, y el recorrido se reencuadra en la parte visible del mapa.
