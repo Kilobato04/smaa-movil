@@ -108,7 +108,17 @@ summary{cursor:pointer;font-weight:600;font-size:14px}
 .note{font-size:12.5px;color:var(--mute);margin:16px 0 20px;line-height:1.55}
 .note b{color:var(--ink2)}
 footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 20px 24px;border-top:1px solid var(--line);font:600 9.5px/1.3 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
-footer svg{height:18px;width:auto;opacity:.8}
+footer{flex-direction:row;flex-wrap:nowrap;align-items:center;gap:8px}
+.fbrand{display:flex;align-items:center;flex:1 1 auto;min-width:0}
+.fbrand svg{height:18px;width:auto;opacity:.85}
+.fbrand span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+footer svg text{text-transform:none;letter-spacing:0;font-family:Arial,'Liberation Sans',Helvetica,sans-serif}
+.flinks,.fsoc{display:flex;gap:6px;flex:none}
+.flinks a,.fsoc a{display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;color:var(--ink2);text-decoration:none;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.flinks a:hover,.fsoc a:hover{color:var(--acc);border-color:var(--acc)}
+.flinks svg,.fsoc svg{width:17px;height:17px;flex:none;color:var(--acc)}
+.flinks span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.fsoc a:focus-visible,.flinks a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .fab{position:absolute;z-index:2;display:flex;gap:8px;top:12px;left:12px;right:60px;flex-wrap:wrap}
 .fab button{background:rgba(8,14,27,.85);backdrop-filter:blur(10px);font-size:13.5px;height:38px;padding:0 12px;white-space:nowrap}
 .fab button.on{border-color:var(--line-acc);color:#fff;background:rgba(34,211,238,.18)}
@@ -225,7 +235,19 @@ footer svg{height:18px;width:auto;opacity:.8}
 
     <p class="note"><b>Cómo se calcula.</b> <b>IAS del recorrido:</b> se promedian los valores entre cada par de puntos (tramos) y se aplican los intervalos de la NOM‑172‑SEMARNAT‑2023 al promedio del recorrido. El mapa colorea cada tramo con su propio IAS. Es un indicador de exposición en movimiento. <b>IAS oficial:</b> usa todo el historial del equipo, tanto fijo como móvil, con los promedios móviles de la norma: 1 h para O₃ y NO₂, 8 h para CO y 12 h ponderado para PM. En ambos casos, el IAS definitivo es el del contaminante con la peor categoría. <b>Promedio 5 min:</b> suaviza cada punto con el promedio de los 5 minutos anteriores. H₂S, NH₃ y CH₄ no están en la norma y se reportan solo como concentración. Un gas en 0 se toma como sin lectura. Unidades: O₃, NO₂, CO y H₂S en ppb; NH₃ en ppm; CH₄ en %. Un recorrido se corta tras 10 min sin datos en modo móvil. Horas en UTC-6.</p>
   </div>
-  <footer><svg viewBox="0 0 294 100" role="img" aria-label="smability"><mask id="lgF" maskUnits="userSpaceOnUse"><rect width="100" height="93" fill="#fff"/><path d="M-2 9.2 C 36 9.2, 64 84, 102 84" fill="none" stroke="#000" stroke-width="9.5"/></mask><rect width="100" height="93" fill="#fff" mask="url(#lgF)"/><text x="103.5" y="95" fill="#fff" font-family="Arial, 'Liberation Sans', Helvetica, sans-serif" font-weight="700" font-size="40.3">smability</text></svg><span>Monitoreo de aire SMAA</span></footer>
+  <footer>
+    <div class="fbrand" title="Monitoreo de aire SMAA"><svg viewBox="0 0 294 100" role="img" aria-label="smability"><mask id="lgF" maskUnits="userSpaceOnUse"><rect width="100" height="93" fill="#fff"/><path d="M-2 9.2 C 36 9.2, 64 84, 102 84" fill="none" stroke="#000" stroke-width="9.5"/></mask><rect width="100" height="93" fill="#fff" mask="url(#lgF)"/><text x="103.5" y="95" fill="#fff" font-family="Arial, 'Liberation Sans', Helvetica, sans-serif" font-weight="700" font-size="40.3">smability</text></svg><span>Monitoreo de aire SMAA</span></div>
+    <nav class="flinks" aria-label="Smability y AIreGPT">
+      <a href="https://www.smability.io" target="_blank" rel="noopener" title="smability.io"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg><span>smability.io</span></a>
+      <a href="https://map.airegpt.ai/" target="_blank" rel="noopener" title="Mapa AIreGPT"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zm0 0v14m6-12v14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg><span>Mapa AIreGPT</span></a>
+      <a href="https://t.me/airegptcdmx_bot" target="_blank" rel="noopener" title="AIreGPT en Telegram"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 3.5 2.8 10.7c-1 .4-1 1.6 0 1.9l4.6 1.5 1.8 5.6c.2.7 1.1.9 1.6.4l2.6-2.4 4.7 3.5c.6.4 1.4.1 1.6-.6L22.9 4.8c.2-.9-.6-1.6-1.4-1.3zM9.6 14.3l8.2-7.2-6.5 8.3-.3 2.9-1.4-4z" fill="currentColor"/></svg><span>AIreGPT en Telegram</span></a>
+    </nav>
+    <nav class="fsoc" aria-label="Redes sociales">
+      <a href="https://www.linkedin.com/company/25012983/" target="_blank" rel="noopener" aria-label="LinkedIn de Smability" title="LinkedIn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 3.5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM3 9h3v12H3zm6 0h2.9v1.7c.5-.9 1.7-2 3.6-2 3.8 0 4.5 2.5 4.5 5.7V21h-3v-5.8c0-1.4 0-3.2-2-3.2s-2.3 1.5-2.3 3.1V21H9z" fill="currentColor"/></svg></a>
+      <a href="https://x.com/SmabilityMX" target="_blank" rel="noopener" aria-label="X de Smability" title="X"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.8 3h3.1l-6.8 7.8L22 21h-6.2l-4.9-6.4L5.3 21H2.2l7.3-8.3L2 3h6.4l4.4 5.8L17.8 3zm-1.1 16.2h1.7L7.4 4.7H5.6l11.1 14.5z" fill="currentColor"/></svg></a>
+      <a href="https://www.instagram.com/airegpt.ai/" target="_blank" rel="noopener" aria-label="Instagram de AIreGPT" title="Instagram"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="4.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="17.4" cy="6.6" r="1.2" fill="currentColor"/></svg></a>
+    </nav>
+  </footer>
 </aside>
 <main>
   <div id="map"></div>
@@ -371,6 +393,10 @@ function cleanPts(p){
   const big=fr.reduce((a,f)=>f.len>a.len?f:a,fr[0]);
   return fr.filter(f=>f===big||(f.p.length>=3&&f.len>=20)).flatMap(f=>f.p);
 }
+// Variables que el equipo sí reporta en el recorrido: con al menos una lectura distinta de cero.
+// Un sensor que no está instalado llega vacío o siempre en 0 y se oculta del panel.
+function hasVars(p){const h=new Set();VARS.forEach(x=>{if(p.some(q=>{const v=val(q.r,x.k);return v!=null&&v!==0}))h.add(x.k)});return h}
+const shownVars=t=>VARS.filter(x=>t.has.has(x.k));
 function prep(t){
   const all0=t.pts,raw=all0.length,p=cleanPts(all0);t.pts=p;
   let dist=0,cuts=0;
@@ -396,7 +422,7 @@ function prep(t){
   VARS.forEach(x=>{let sw=0,sv=0,m=null;segs.forEach(s=>{const v=s.v[x.k],w=s.dt||1;if(v!=null){sw+=w;sv+=v*w;m=m==null?v:Math.max(m,v)}});avg[x.k]=sw?sv/sw:null;mx[x.k]=m});
   const exp={1:0,2:0,3:0,4:0,5:0,0:0};segs.forEach(s=>exp[s.v.ias||0]+=s.dt);
   const mov=segs.reduce((a,s)=>a+s.dt,0);
-  return{id:t.id,pts:p,segs,dist,dur:p[p.length-1].t-p[0].t,mov,avg,mx,ias:defOf(avg),off:official(p[p.length-1].t),exp,dropped:raw-p.length,cuts,drop:all0.filter(q=>!p.includes(q))};
+  return{id:t.id,pts:p,segs,dist,dur:p[p.length-1].t-p[0].t,mov,avg,mx,ias:defOf(avg),off:official(p[p.length-1].t),exp,dropped:raw-p.length,cuts,drop:all0.filter(q=>!p.includes(q)),has:hasVars(p)};
 }
 
 // ---------- IAS oficial (promedios móviles NOM-172) ----------
@@ -439,7 +465,7 @@ function renderCmpTable(){
     ['Distancia (km)',a.dist/1000,b.dist/1000,2],['Duración (min)',a.dur/60,b.dur/60,0],['Velocidad (km/h)',a.mov?a.dist/a.mov*3.6:null,b.mov?b.dist/b.mov*3.6:null,1]
   ].map(([n,x,y,dd])=>`<tr><td>${n}</td><td class="a">${fmt(x,dd)}</td><td class="b">${fmt(y,dd)}</td><td>${x==null||y==null?'':`${y>x?'+':''}${fmt(y-x,dd)}`}</td></tr>`).join('')+
   `<tr><td>IAS del recorrido</td><td class="a">${catN(a.ias.level)}</td><td class="b">${catN(b.ias.level)}</td><td></td></tr>`+
-  VARS.filter(v=>a.avg[v.k]!=null||b.avg[v.k]!=null).map(v=>`<tr><td>${v.n} <small>${v.u}</small></td><td class="a">${fmt(a.avg[v.k],v.d)}</td><td class="b">${fmt(b.avg[v.k],v.d)}</td><td>${d(a.avg[v.k],b.avg[v.k],v.d)}</td></tr>`).join('');
+  VARS.filter(v=>a.has.has(v.k)||b.has.has(v.k)).map(v=>`<tr><td>${v.n} <small>${v.u}</small></td><td class="a">${fmt(a.avg[v.k],v.d)}</td><td class="b">${fmt(b.avg[v.k],v.d)}</td><td>${d(a.avg[v.k],b.avg[v.k],v.d)}</td></tr>`).join('');
   $('cmpT').innerHTML=`<thead><tr><th></th><th>${hm(a.pts[0].t)}<small>${sd(a)}</small></th><th style="color:var(--aire)">${hm(b.pts[0].t)}<small>${sd(b)}</small></th><th>Dif.</th></tr></thead><tbody>${rows}</tbody>`;
 }
 function renderTrips(){
@@ -455,7 +481,7 @@ function iasCard(el,title,r,conc){
   el.innerHTML=`<div class="k">${title}</div><div class="c">${l?catN(l):'Sin datos'}</div><div class="by">${l&&k?`Domina ${V[k].n} · ${fmt(conc[k],V[k].d)} ${V[k].u}`:'Sin lecturas suficientes'}</div>`;
 }
 function select(t,fit){
-  if(!t)return;cur=t;stopPlay();renderTrips();syncUrl();
+  if(!t)return;cur=t;if(varK!=='ias'&&!t.has.has(varK))varK=t.has.has('pm25')?'pm25':(shownVars(t)[0]||{k:'ias'}).k;stopPlay();renderTrips();syncUrl();
   const on=$('trips').querySelector('.trip.on');if(on)on.scrollIntoView({block:'nearest',inline:'nearest'});
   const fx=t.dropped||t.cuts?` · ${[t.dropped?`${t.dropped} punto${t.dropped>1?'s':''} fuera de ruta`:'',t.cuts?`${t.cuts} salto${t.cuts>1?'s':''} sin dibujar`:''].filter(Boolean).join(', ')}`:'';
   $('when').textContent=`${tfmt(t.pts[0].t)} – ${hm(t.pts[t.pts.length-1].t)} · ${t.pts.length} puntos GPS · hora UTC-6${fx}`;
@@ -481,9 +507,9 @@ function renderVars(){
   };
   $('vars').innerHTML=`<thead><tr><th>Variable</th><th>Prom.</th><th>Pico</th><th title="IAS del recorrido">IAS</th><th title="IAS oficial (norma)">Oficial</th></tr></thead><tbody>
    <tr data-k="ias" tabindex="0" class="${varK==='ias'?'on':''}"><td>IAS definitivo</td><td colspan="2"><small>por tramo</small></td><td>${pill(t.ias.level)}</td><td>${pill(t.off.level)}</td></tr>
-   ${VARS.filter(x=>NORM.includes(x.k)).map(row).join('')}
-   <tr class="sep"><td colspan="5">Fuera de la norma y variables de soporte</td></tr>
-   ${VARS.filter(x=>!NORM.includes(x.k)).map(row).join('')}</tbody>`;
+   ${shownVars(t).filter(x=>NORM.includes(x.k)).map(row).join('')}
+   ${shownVars(t).some(x=>!NORM.includes(x.k))?'<tr class="sep"><td colspan="5">Fuera de la norma y variables de soporte</td></tr>':''}
+   ${shownVars(t).filter(x=>!NORM.includes(x.k)).map(row).join('')}</tbody>`;
 }
 const sv=(s,k)=>(smooth?s.s:s.v)[k];
 function range(){const a=[...cur.segs,...(cmpT?cmpT.segs:[])].map(s=>sv(s,varK)).filter(x=>x!=null);return a.length?[Math.min(...a),Math.max(...a)]:[0,1]}
@@ -512,8 +538,8 @@ function legend(){
   }
 }
 function renderTable(){
-  $('seg').innerHTML=`<thead><tr><th>#</th><th>Hora (UTC-6)</th><th>m</th>${VARS.map(v=>`<th>${v.n}</th>`).join('')}<th>IAS</th><th>Oficial</th></tr></thead><tbody>`+
-   cur.segs.map(s=>`<tr><td>${s.i}</td><td>${hms(s.a.t)}–${hms(s.b.t)}</td><td>${fmt(s.len)}</td>${VARS.map(v=>`<td>${fmt(s.v[v.k],v.d)}</td>`).join('')}<td><span class="pill" style="background:${catC(s.v.ias)}" title="${catN(s.v.ias)}"></span></td><td><span class="pill" style="background:${catC(s.off.level)}" title="${catN(s.off.level)}"></span></td></tr>`).join('')+'</tbody>';
+  $('seg').innerHTML=`<thead><tr><th>#</th><th>Hora (UTC-6)</th><th>m</th>${shownVars(cur).map(v=>`<th>${v.n}</th>`).join('')}<th>IAS</th><th>Oficial</th></tr></thead><tbody>`+
+   cur.segs.map(s=>`<tr><td>${s.i}</td><td>${hms(s.a.t)}–${hms(s.b.t)}</td><td>${fmt(s.len)}</td>${shownVars(cur).map(v=>`<td>${fmt(s.v[v.k],v.d)}</td>`).join('')}<td><span class="pill" style="background:${catC(s.v.ias)}" title="${catN(s.v.ias)}"></span></td><td><span class="pill" style="background:${catC(s.off.level)}" title="${catN(s.off.level)}"></span></td></tr>`).join('')+'</tbody>';
 }
 
 // ---------- Perfil ----------
@@ -672,7 +698,7 @@ function hoverPt(q,pt,drop){
   const tip=$('tip');if(!q)return hover(null);
   marker.setLngLat(q.ll).addTo(map);
   const k=rawK(),v=V[k],x=drop?val(q.r,k):q.v[k],g=kk=>drop?val(q.r,kk):q.v[kk];
-  const others=VARS.filter(o=>o.k!==k&&g(o.k)!=null).map(o=>`${o.n} ${fmt(g(o.k),o.d)} <small>${o.u}</small>`).join(' · ');
+  const others=shownVars(cur).filter(o=>o.k!==k&&g(o.k)!=null).map(o=>`${o.n} ${fmt(g(o.k),o.d)} <small>${o.u}</small>`).join(' · ');
   tip.innerHTML=`<b>${hms(q.t)}</b> <small>UTC-6</small>${drop?'<br><small>PUNTO DESCARTADO (FUERA DE RUTA)</small>':''}<br>${v.n}: <b>${fmt(x,v.d)} ${v.u}</b><br><span style="font-size:11.5px;color:var(--ink2)">${others}</span>`;
   const sp=pt||map.project(q.ll);tip.style.display='block';
   tip.style.left=Math.max(8,Math.min(sp.x+14,map.getContainer().clientWidth-250))+'px';tip.style.top=Math.max(8,sp.y-130)+'px';
@@ -838,7 +864,7 @@ async function shareImg(){
   c.font=F(800,48);c.fillText(lv?catN(lv):'Sin datos',96,1088);
   if(lv&&t.ias.responsible){const k=t.ias.responsible;c.textAlign='right';c.font=F(600,28);c.fillText(`Domina ${V[k].n} · ${fmt(t.avg[k],V[k].d)} ${V[k].u}`,W-96,1088);c.textAlign='left'}
   // Promedios
-  const av=['pm25','pm10','o3','no2','co','temperature','humidity'].filter(k=>t.avg[k]!=null).slice(0,5);
+  const av=['pm25','pm10','o3','no2','co','temperature','humidity'].filter(k=>t.has.has(k)&&t.avg[k]!=null).slice(0,5);
   av.forEach((k,i)=>{const x=64+i*(W-128)/av.length,v=V[k];c.fillStyle='#7d8ba1';c.font=F(600,18,'m');c.fillText(v.n.toUpperCase(),x,1166);c.fillStyle='#f1f5f9';c.font=F(700,40);c.fillText(fmt(t.avg[k],v.d),x,1214);const w=c.measureText(fmt(t.avg[k],v.d)).width;c.fillStyle='#b4c0d3';c.font=F(500,20);c.fillText(v.u,x+w+6,1214)});
   c.fillStyle='#7d8ba1';c.font=F(500,18,'m');c.fillText('PROMEDIOS DEL RECORRIDO · IAS INDICATIVO, NOM-172-SEMARNAT-2023',64,1296);
   const blob=await new Promise(r=>cv.toBlob(r,'image/png'));const name=fileBase()+'.png';
