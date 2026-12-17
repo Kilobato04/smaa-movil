@@ -60,7 +60,12 @@ h2{margin:24px 0 10px}
 .stat .num{font-size:32px;line-height:1}
 .num small{font-size:13px;color:var(--mute);font-family:var(--font);font-weight:500;margin-left:3px;letter-spacing:0}
 .lbl{font:600 9.5px/1.3 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin-top:6px}
-.when{font-size:13px;color:var(--ink2);margin-top:16px}
+.when{font-size:13px;color:var(--ink2);margin-top:10px}
+.sum{margin-top:20px}
+.sumt{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:600;font-size:14px;margin-bottom:8px}
+.iaschip{font:700 10px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;padding:6px 9px;border-radius:99px;color:#06101f;white-space:nowrap}
+.iaschip:empty{display:none}.iaschip.dark{color:#fff}
+.grab{display:none}
 .ias2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .iasc{border-radius:14px;padding:14px;color:#06101f;min-height:124px;display:flex;flex-direction:column;justify-content:space-between}
 .iasc .k{font:700 9.5px/1.2 var(--mono);letter-spacing:.14em;text-transform:uppercase;opacity:.8}
@@ -117,18 +122,33 @@ footer svg{height:18px;width:auto;opacity:.8}
 @media(prefers-reduced-motion:reduce){.live.on::before{animation:none}}
 @media(max-width:1100px){:root{--side:380px}}
 @media(max-width:860px){
- body{overflow:auto;overflow-x:hidden}
- .app{grid-template-columns:1fr;height:auto;min-height:100dvh}
- main{grid-row:1;height:52vh;height:52svh;position:sticky;top:0;z-index:1}
- aside{grid-row:2;border-right:0;overflow:visible;position:relative;z-index:2;border-radius:18px 18px 0 0;margin-top:-16px;box-shadow:0 -8px 24px rgba(0,0,0,.45)}
- header{position:relative;border-radius:18px 18px 0 0;padding-top:10px}
- header::before{content:"";display:block;width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 10px}
- .pad{padding:0 16px 8px}
- .fab{top:auto;bottom:10px;left:10px;right:10px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+ /* Celular: el mapa ocupa toda la pantalla y el panel es una hoja inferior con tres alturas. */
+ body{overflow:hidden;overscroll-behavior:none}
+ .app{display:block;height:100dvh}
+ main{position:fixed;inset:0;z-index:1}
+ aside{position:fixed;left:0;right:0;bottom:0;z-index:5;height:var(--sheet,170px);border-right:0;border-radius:18px 18px 0 0;
+  box-shadow:0 -10px 30px rgba(0,0,0,.5);overflow-y:auto;overscroll-behavior:contain;transition:height .28s cubic-bezier(.22,.61,.36,1);
+  padding-bottom:env(safe-area-inset-bottom)}
+ aside.drag{transition:none}
+ header{border-radius:18px 18px 0 0;padding:0 16px 8px;touch-action:none;cursor:grab}
+ .grab{display:block;width:100%;height:22px;border:0;background:transparent;padding:0;position:relative}
+ .grab::before{content:"";position:absolute;left:50%;top:8px;width:42px;height:5px;margin-left:-21px;border-radius:3px;background:rgba(148,163,184,.45)}
+ .brand svg{height:20px}.brand .kick{font-size:9.5px}
+ .pad{display:flex;flex-direction:column;padding:0 16px 8px}
+ .sum{order:-3;margin-top:4px}
+ .ctrl{order:-2;margin-top:14px}
+ .row,.trips{order:-1}
+ .sumt{font-size:13.5px}
+ .stat .num{font-size:26px}
+ .fab{top:10px;left:10px;right:56px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
  .fab::-webkit-scrollbar{display:none}
  .fab button{height:36px;font-size:13px;padding:0 11px;flex:none}
- .legend{top:10px;bottom:auto;left:10px;width:180px;padding:8px 10px;font-size:11px}
+ .legend{top:auto;bottom:calc(var(--sheet,170px) + 10px);left:10px;width:170px;padding:8px 10px;font-size:11px;transition:bottom .28s,opacity .2s}
+ .legend .ends:last-child{display:none}
+ body.full .legend{opacity:0;pointer-events:none}
+ .mapboxgl-ctrl-bottom-left,.mapboxgl-ctrl-bottom-right{bottom:var(--sheet,170px);transition:bottom .28s}
  .tip{font-size:12px;min-width:160px}
+ .msg{bottom:var(--sheet,170px)}
 }
 @media(max-width:420px){
  .ctrl{grid-template-columns:1fr 96px 44px}
@@ -143,24 +163,28 @@ footer svg{height:18px;width:auto;opacity:.8}
 </head>
 <body>
 <div class="app">
-<aside>
-  <header>
+<aside id="side">
+  <header id="sheetHead">
+    <button class="grab" id="grab" aria-label="Expandir o contraer el panel"></button>
     <div class="top"><div class="brand"><svg viewBox="0 0 294 100" role="img" aria-label="smability"><mask id="lgM" maskUnits="userSpaceOnUse"><rect width="100" height="93" fill="#fff"/><path d="M-2 9.2 C 36 9.2, 64 84, 102 84" fill="none" stroke="#000" stroke-width="9.5"/></mask><rect width="100" height="93" fill="#fff" mask="url(#lgM)"/><text x="103.5" y="95" fill="#fff" font-family="Arial, 'Liberation Sans', Helvetica, sans-serif" font-weight="700" font-size="40.3">smability</text></svg><span class="kick">SMAA<br>Recorridos</span></div><span class="live" id="live">Conectando</span></div>
+  </header>
+  <div class="pad">
     <div class="ctrl">
       <label>Dispositivo<select id="dev"><option value="SMAA_017">SMAA_017</option></select></label>
       <label>Periodo<select id="hrs"><option value="24">24 h</option><option value="48" selected>48 h</option><option value="168">7 días</option><option value="336">14 días</option><option value="720">30 días</option></select></label>
       <button id="go" aria-label="Actualizar" title="Actualizar">↻</button>
     </div>
-  </header>
-  <div class="pad">
     <div class="row"><h2>Recorridos</h2><select id="day" aria-label="Fecha de los recorridos"><option value="">Todas las fechas</option></select></div>
     <div class="trips" id="trips"></div>
 
-    <div class="when" id="when">—</div>
-    <div class="stats">
-      <div class="stat"><div class="num" id="sDist">—</div><div class="lbl">Distancia</div></div>
-      <div class="stat"><div class="num" id="sDur">—</div><div class="lbl">Duración</div></div>
-      <div class="stat"><div class="num" id="sSpd">—</div><div class="lbl">Velocidad</div></div>
+    <div class="sum" id="sum">
+      <div class="sumt"><span id="sTitle">—</span><span class="iaschip" id="sIas"></span></div>
+      <div class="stats">
+        <div class="stat"><div class="num" id="sDist">—</div><div class="lbl">Distancia</div></div>
+        <div class="stat"><div class="num" id="sDur">—</div><div class="lbl">Duración</div></div>
+        <div class="stat"><div class="num" id="sSpd">—</div><div class="lbl">Velocidad</div></div>
+      </div>
+      <div class="when" id="when">—</div>
     </div>
 
     <h2>Índice AIRE Y SALUD</h2>
@@ -406,6 +430,8 @@ function select(t,fit){
   const on=$('trips').querySelector('.trip.on');if(on)on.scrollIntoView({block:'nearest',inline:'nearest'});
   const fx=t.dropped||t.cuts?` · ${[t.dropped?`${t.dropped} punto${t.dropped>1?'s':''} fuera de ruta`:'',t.cuts?`${t.cuts} salto${t.cuts>1?'s':''} sin dibujar`:''].filter(Boolean).join(', ')}`:'';
   $('when').textContent=`${tfmt(t.pts[0].t)} – ${hm(t.pts[t.pts.length-1].t)} · ${t.pts.length} puntos GPS · hora UTC-6${fx}`;
+  $('sTitle').textContent=`${tfmt(t.pts[0].t)} – ${hm(t.pts[t.pts.length-1].t)}`;
+  const ch=$('sIas'),lv=t.ias.level;ch.textContent=lv?'IAS '+catN(lv):'';ch.style.background=lv?catC(lv):'';ch.classList.toggle('dark',darkTxt(lv));
   $('sDist').innerHTML=`${fmt(t.dist/1000,2)}<small>km</small>`;
   $('sDur').innerHTML=`${Math.floor(t.dur/60)}:${String(Math.round(t.dur%60)).padStart(2,'0')}<small>min</small>`;
   $('sSpd').innerHTML=`${fmt(t.mov?t.dist/t.mov*3.6:0,1)}<small>km/h</small>`;
@@ -416,7 +442,7 @@ function select(t,fit){
   const L=[1,2,3,4,5,0].filter(l=>t.exp[l]),tot=L.reduce((a,l)=>a+t.exp[l],0)||1;
   $('exp').innerHTML=L.map(l=>`<i style="width:${t.exp[l]/tot*100}%;background:${catC(l)}"></i>`).join('');
   $('expl').innerHTML=L.map(l=>`<span><b style="background:${catC(l)}"></b>${l?catN(l):'Sin datos'} ${Math.max(1,Math.round(t.exp[l]/60))} min</span>`).join('');
-  renderVar();drawMap(fit);renderTable();ensureMatch();
+  renderVar();drawMap(fit);renderTable();ensureMatch();setSheet();
 }
 function renderVars(){
   const t=cur,pill=l=>l?`<span class="pill" style="background:${catC(l)}" title="${catN(l)}"></span>`:'<small>—</small>';
@@ -566,7 +592,9 @@ function clearMap(){
   ['segs','walls','ends'].forEach(id=>map.getSource(id).setData(fc));
 }
 function drawMap(fit){if(!mapReady){pending=()=>drawMap(fit);return}paintMap();if(fit)fitTrip()}
-function fitTrip(){const b=new mapboxgl.LngLatBounds();cur.pts.forEach(p=>b.extend(p.ll));map.fitBounds(b,{padding:70,pitch:is3D?60:0,bearing:is3D?-20:0,duration:900,maxZoom:17})}
+function fitTrip(){const b=new mapboxgl.LngLatBounds();cur.pts.forEach(p=>b.extend(p.ll));map.fitBounds(b,{padding:mapPad(),pitch:is3D?60:0,bearing:is3D?-20:0,duration:900,maxZoom:17})}
+// En celular el recorrido se encuadra en la parte del mapa que deja libre el panel.
+function mapPad(){return isMobile()?{top:60,left:30,right:30,bottom:Math.min(sheetPx()+20,innerHeight*.62)}:70}
 function hover(s,pt){
   const tip=$('tip'),line=document.querySelector('#prof #cur');
   if(!s){tip.style.display='none';marker.remove();if(line)line.setAttribute('opacity',0);return}
@@ -630,6 +658,38 @@ async function ensureMatch(){
   setMatchBtn(matchOn);paintMap();
 }
 
+// ---------- Panel deslizable (celular) ----------
+const mq=matchMedia('(max-width:860px)'),isMobile=()=>mq.matches;
+let snap='peek';
+function snaps(){const vh=innerHeight,head=$('sheetHead').offsetHeight,sum=$('sum').offsetHeight;
+  return{peek:Math.round(Math.min(vh*.4,head+sum+18)),half:Math.round(vh*.5),full:Math.round(vh-64)}}
+const sheetPx=()=>isMobile()?snaps()[snap]:0;
+function setSheet(name,px){
+  if(!isMobile()){document.documentElement.style.removeProperty('--sheet');document.body.classList.remove('full');return}
+  if(name)snap=name;const h=px??snaps()[snap];
+  document.documentElement.style.setProperty('--sheet',h+'px');
+  document.body.classList.toggle('full',snap==='full'&&px==null);
+  $('grab').setAttribute('aria-expanded',snap!=='peek');
+  if(snap!=='full')$('side').scrollTop=0;
+}
+// Arrastre desde la cabecera; al soltar se ajusta a la altura más cercana (o en la dirección del gesto si fue rápido).
+{
+  const head=$('sheetHead'),side=$('side');let y0=null,h0=0,t0=0,moved=false;
+  head.addEventListener('pointerdown',e=>{if(!isMobile()||e.target.closest('a,select,input'))return;y0=e.clientY;h0=side.offsetHeight;t0=performance.now();moved=false;side.classList.add('drag');head.setPointerCapture(e.pointerId)});
+  head.addEventListener('pointermove',e=>{if(y0==null)return;const dy=e.clientY-y0;if(Math.abs(dy)>4)moved=true;const S=snaps();setSheet(null,Math.max(S.peek*.6,Math.min(S.full,h0-dy)))});
+  const end=e=>{if(y0==null)return;side.classList.remove('drag');const dy=e.clientY-y0,v=dy/Math.max(1,performance.now()-t0),S=snaps(),order=['peek','half','full'];
+    if(!moved){setSheet(order[(order.indexOf(snap)+1)%3]);y0=null;refit();return}
+    const h=h0-dy;let next=order.reduce((a,k)=>Math.abs(S[k]-h)<Math.abs(S[a]-h)?k:a,'peek');
+    if(Math.abs(v)>.5){const i=order.indexOf(snap);next=order[Math.max(0,Math.min(2,i+(v<0?1:-1)))]}
+    y0=null;setSheet(next);refit()};
+  head.addEventListener('pointerup',end);head.addEventListener('pointercancel',end);
+  addEventListener('resize',()=>setSheet());mq.addEventListener('change',()=>setSheet());
+}
+// Tras cambiar la altura, el recorrido se reencuadra arriba del panel (no en pantalla completa: ahí el mapa queda tapado).
+let refitT=null;function refit(){clearTimeout(refitT);refitT=setTimeout(()=>{if(cur&&mapReady&&snap!=='full')fitTrip()},300)}
+// Al elegir algo que se ve en el mapa con el panel completo, baja a media altura para mostrarlo.
+const showMap=()=>{if(isMobile()&&snap==='full'){setSheet('half');refit()}};
+
 // ---------- Exportar ----------
 const iso=t=>new Date(t*1000).toISOString().replace('.000Z','Z');
 const local=t=>new Date(t*1000).toLocaleString('sv-SE',{timeZone:TZ}).replace(' ','T')+'-06:00';
@@ -679,10 +739,10 @@ function startPlay(){
 }
 
 // ---------- Eventos ----------
-const pick=e=>{const tr=e.target.closest('tr[data-k]');if(tr){varK=tr.dataset.k;renderVar()}};
+const pick=e=>{const tr=e.target.closest('tr[data-k]');if(tr){varK=tr.dataset.k;renderVar();showMap()}};
 $('vars').addEventListener('click',pick);
 $('vars').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(e)}});
-$('trips').addEventListener('click',e=>{const b=e.target.closest('.trip');if(b)select(trips[+b.dataset.i],true)});
+$('trips').addEventListener('click',e=>{const b=e.target.closest('.trip');if(b){if(isMobile()&&snap==='full')setSheet('half');select(trips[+b.dataset.i],true)}});
 const reset=()=>{lastKey='';cur=null;trips=[];$('day').value='';$('msg').hidden=false;$('msg').textContent='Cargando datos del dispositivo…';
   try{localStorage.setItem('smaa.dev',$('dev').value)}catch(e){}
   const u=new URL(location.href);u.searchParams.delete('trip');history.replaceState(null,'',u);load()};
@@ -693,7 +753,7 @@ $('b3d').addEventListener('click',()=>{is3D=!is3D;$('b3d').classList.toggle('on'
   if(mapReady)map.setLayoutProperty('walls','visibility',is3D?'visible':'none');map.easeTo({pitch:is3D?60:0,bearing:is3D?-20:0,duration:700});legend()});
 $('bSoft').addEventListener('click',()=>{soft=!soft;$('bSoft').classList.toggle('on',soft);$('bSoft').setAttribute('aria-pressed',soft);$('bSoft').textContent=soft?'Perfil: suave':'Perfil: bloques';if(cur)paintMap()});
 $('bSm').addEventListener('click',()=>{smooth=!smooth;$('bSm').classList.toggle('on',smooth);$('bSm').setAttribute('aria-pressed',smooth);if(cur)renderVar()});
-$('bPlay').addEventListener('click',()=>play?stopPlay():startPlay());
+$('bPlay').addEventListener('click',()=>{if(play)return stopPlay();if(isMobile())setSheet('peek');startPlay()});
 $('bFit').addEventListener('click',()=>cur&&fitTrip());
 $('bMM').addEventListener('click',toggleMatch);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
@@ -702,6 +762,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 {const q=new URLSearchParams(location.search).get('device');let d=q;try{d=d||localStorage.getItem('smaa.dev')}catch(e){}
  d=(d||'SMAA_017').replace(/[^\w-]/g,'');$('dev').innerHTML=`<option value="${d}">${d}</option>`;$('dev').value=d}
 loadDevices();
+setSheet('peek');
 load();
 setInterval(load,REFRESH_MS);
 }
