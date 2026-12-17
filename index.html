@@ -59,11 +59,14 @@ h2{margin:24px 0 10px}
 .trips{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px;scrollbar-width:none}
 .trip{flex:none;scroll-snap-align:start;text-align:left;height:auto;padding:9px 12px;min-width:138px;line-height:1.3}
 .trip b{display:block;font-size:14px;font-weight:600}
-.stat .mode{margin-top:4px;color:var(--acc);font:600 12.5px/1.2 var(--font)}
 .scan{font:500 11px/1.3 var(--mono);color:var(--mute);margin-top:6px;min-height:14px}.trip small{color:var(--mute);font-size:12.5px}
 .trip.on{border-color:var(--line-acc);background:var(--acc-soft);box-shadow:inset 0 0 0 1px var(--line-acc)}
 .empty{color:var(--mute);font-size:13px;padding:8px 0}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
+.stats{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:8px;margin-top:6px}
+.smode{display:flex;flex-direction:column;align-items:center;text-align:center;padding-left:10px;border-left:1px solid var(--line);min-width:58px}
+.smode .num{color:var(--acc);height:32px;display:flex;align-items:center}.smode .mi{width:30px;height:30px}
+.smode .lbl{color:var(--acc);white-space:nowrap}
+.trip small .mi{width:13px;height:13px;vertical-align:-2px;margin-right:5px;color:var(--acc)}
 .stat .num{font-size:32px;line-height:1}
 .num small{font-size:13px;color:var(--mute);font-family:var(--font);font-weight:500;margin-left:3px;letter-spacing:0}
 .lbl{font:600 9.5px/1.3 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin-top:6px}
@@ -139,7 +142,7 @@ footer svg text{text-transform:none;letter-spacing:0;font-family:Arial,'Liberati
 .mapboxgl-ctrl-group button+button{border-top:1px solid var(--line)!important}
 .mapboxgl-ctrl-group button .mapboxgl-ctrl-icon{filter:invert(1)}
 @media(prefers-reduced-motion:reduce){.live.on::before{animation:none}}
-@media(max-width:1100px){:root{--side:380px}}
+@media(max-width:1100px){:root{--side:380px}.stat .num{font-size:27px}}
 @media(max-width:860px){
  /* Celular: el mapa ocupa toda la pantalla y el panel es una hoja inferior con tres alturas. */
  body{overflow:hidden;overscroll-behavior:none}
@@ -172,7 +175,7 @@ footer svg text{text-transform:none;letter-spacing:0;font-family:Arial,'Liberati
 }
 @media(max-width:420px){
  .ctrl{grid-template-columns:1fr 96px 44px}
- .stat .num{font-size:26px}
+ .stat .num{font-size:23px}
  .iasc{min-height:110px;padding:12px}.iasc .c{font-size:22px}
  th,td{padding:7px 4px;font-size:13px}
  th{letter-spacing:.06em}
@@ -209,7 +212,8 @@ footer svg text{text-transform:none;letter-spacing:0;font-family:Arial,'Liberati
       <div class="stats">
         <div class="stat"><div class="num" id="sDist">—</div><div class="lbl">Distancia</div></div>
         <div class="stat"><div class="num" id="sDur">—</div><div class="lbl">Duración</div></div>
-        <div class="stat"><div class="num" id="sSpd">—</div><div class="lbl">Velocidad</div><div class="mode" id="sMode">—</div></div>
+        <div class="stat"><div class="num" id="sSpd">—</div><div class="lbl">Velocidad</div></div>
+        <div class="stat smode" id="sModeB"><div class="num" id="sModeI"></div><div class="lbl" id="sMode">Modo</div></div>
       </div>
       <div class="when" id="when">—</div>
     </div>
@@ -297,14 +301,15 @@ const SOFT_STEP=3,SOFT_SIGMA=20,HEAT_M=40;
 // promedia) si mide más de m metros, o si pasa de kmh con al menos min metros. A pie: el 95 % de
 // los tramos de SMAA_017 mide menos de 40 m y va a menos de 9 km/h; los saltos falsos van de 97 m a 2.5 km.
 const MODES={
-  walk:{n:'A pie',ic:'🚶',m:150,kmh:25,min:40,mm:'walking'},
-  bike:{n:'Bicicleta',ic:'🚲',m:400,kmh:50,min:80,mm:'cycling'},
-  transit:{n:'Transporte',ic:'🚌',m:1500,kmh:110,min:200,mm:'driving'},
-  still:{n:'Sin desplazamiento',ic:'📍',m:150,kmh:25,min:40,mm:'walking'},
-  unknown:{n:'Modo sin estimar',ic:'❔',m:150,kmh:25,min:40,mm:'walking'}
+  walk:{n:'A pie',ic:'<circle cx="13" cy="4" r="2"/><path d="M9 21l3-7m0 0l3 3v4m-3-7l1-5-3 1-2 4m4-5l2 3 3 1"/>',m:150,kmh:25,min:40,mm:'walking'},
+  bike:{n:'Bicicleta',ic:'<circle cx="5.5" cy="16.5" r="3.5"/><circle cx="18.5" cy="16.5" r="3.5"/><path d="M5.5 16.5L9 9h6l3.5 7.5M9 9l3.5 7.5L15 9M13.5 6H16"/>',m:400,kmh:50,min:80,mm:'cycling'},
+  transit:{n:'Transporte',ic:'<rect x="4" y="3" width="16" height="15" rx="2.5"/><path d="M4 11h16M8 18v3M16 18v3"/><circle cx="8" cy="14.5" r=".6"/><circle cx="16" cy="14.5" r=".6"/>',m:1500,kmh:110,min:200,mm:'driving'},
+  still:{n:'Sin desplazamiento',sh:'Detenido',ic:'<path d="M12 21s-6-5.5-6-11a6 6 0 0 1 12 0c0 5.5-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/>',m:150,kmh:25,min:40,mm:'walking'},
+  unknown:{n:'Sin estimar',sh:'¿Modo?',ic:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',m:150,kmh:25,min:40,mm:'walking'}
 };
 // Hacen falta MIN_MOVE tramos en movimiento con muestreo regular para estimar el modo; si no, se
 // usa el filtro de saltos a pie, que es el más estricto.
+const ico=k=>`<svg class="mi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${MODES[k].ic}</svg>`;
 const STILL_M=100,MOVE_KMH=1.5,MIN_MOVE=8;
 // Equipos con recorridos: se buscan en segundo plano y se guardan 6 h en el navegador.
 // La API entrega las ~8,000 lecturas más recientes de cada equipo (≈ 7 días si reporta seguido).
@@ -565,7 +570,7 @@ function renderTrips(){
   const ix=list.indexOf(cur),tn=$('tnav');tn.hidden=list.length<2;
   $('tRange').max=list.length;$('tRange').value=ix+1||1;$('tPos').textContent=`${ix+1||1} / ${list.length}`;
   $('tPrev').disabled=ix<=0;$('tNext').disabled=ix<0||ix>=list.length-1;
-  $('trips').innerHTML=list.map(t=>[t,trips.indexOf(t)]).map(([t,i])=>`<button class="trip${cur&&cur.id===t.id?' on':''}" data-i="${i}"><b>${tfmt(t.pts[0].t)}</b><small>${MODES[t.mode].ic} ${fmt(t.dist/1000,2)} km · ${Math.round(t.dur/60)} min</small></button>`).join('');
+  $('trips').innerHTML=list.map(t=>[t,trips.indexOf(t)]).map(([t,i])=>`<button class="trip${cur&&cur.id===t.id?' on':''}" data-i="${i}"><b>${tfmt(t.pts[0].t)}</b><small>${ico(t.mode)}${fmt(t.dist/1000,2)} km · ${Math.round(t.dur/60)} min</small></button>`).join('');
 }
 function iasCard(el,title,r,conc){
   const l=r.level,k=r.responsible;
@@ -583,7 +588,7 @@ function select(t,fit){
   $('sDist').innerHTML=`${fmt(t.dist/1000,2)}<small>km</small>`;
   $('sDur').innerHTML=`${Math.floor(t.dur/60)}:${String(Math.round(t.dur%60)).padStart(2,'0')}<small>min</small>`;
   $('sSpd').innerHTML=`${fmt(t.mov?t.dist/t.mov*3.6:0,1)}<small>km/h</small>`;
-  $('sMode').textContent=`${MODES[t.mode].ic} ${MODES[t.mode].n}`;$('sMode').title='Estimado por la velocidad entre lecturas'+(t.mode==='still'?'':` (mediana en movimiento ${fmt(t.mSpd,1)} km/h)`);
+  $('sMode').textContent=MODES[t.mode].sh||MODES[t.mode].n;$('sModeI').innerHTML=ico(t.mode);$('sModeB').title=MODES[t.mode].n+'. Estimado por la velocidad entre lecturas'+(t.mode==='still'?'':` (mediana en movimiento ${fmt(t.mSpd,1)} km/h)`);
   iasCard($('iasTrip'),'IAS del recorrido',t.ias,t.avg);
   iasCard($('iasOff'),'IAS oficial (norma)',t.off,t.off.conc&&Object.fromEntries(NORM.map(k=>[k,t.off.conc[k]])));
   const worst=Math.max(t.ias.level||0,t.off.level||0);
