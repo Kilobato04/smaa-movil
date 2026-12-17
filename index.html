@@ -120,6 +120,7 @@ summary{cursor:pointer;font-weight:600;font-size:14px}
 #seg td,#seg th{font-size:12.5px;padding:5px}
 .note{font-size:12.5px;color:var(--mute);margin:16px 0 20px;line-height:1.55}
 .note b{color:var(--ink2)}
+.note ul{margin:6px 0 0;padding-left:16px}.note li{margin:3px 0}
 footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 20px 24px;border-top:1px solid var(--line);font:600 9.5px/1.3 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
 footer{flex-direction:row;flex-wrap:nowrap;align-items:center;gap:8px}
 footer svg text{text-transform:none;letter-spacing:0;font-family:Arial,'Liberation Sans',Helvetica,sans-serif}
@@ -242,7 +243,7 @@ footer svg text{text-transform:none;letter-spacing:0;font-family:Arial,'Liberati
 
     <h2>Exportar recorrido</h2>
     <div class="exportb">
-      <button id="xCsv"><b>CSV</b><small>Tramos con promedios e IAS</small></button>
+      <button id="xCsv"><b>CSV</b><small>Tramos con promedios y exposición</small></button>
       <button id="xGpx"><b>GPX</b><small>Ruta con valores por punto</small></button>
       <button id="xImg"><b>Imagen</b><small>Resumen para compartir</small></button>
     </div>
@@ -252,7 +253,14 @@ footer svg text{text-transform:none;letter-spacing:0;font-family:Arial,'Liberati
       <div class="scroll"><table id="seg"></table></div>
     </details>
 
-    <p class="note"><b>Cómo se calcula.</b> <b>Exposición en el recorrido:</b> se promedian los valores entre cada par de puntos (tramos) y al promedio del recorrido se le aplican los intervalos de la NOM‑172‑SEMARNAT‑2023; la categoría final es la del contaminante con la peor categoría. El mapa colorea cada tramo con su propio índice. Es un indicador de exposición en movimiento, no el IAS oficial, que la norma calcula con promedios de 1 a 24 h de monitoreo continuo. <b>Promedio 5 min:</b> suaviza cada punto con el promedio de los 5 minutos anteriores. H₂S, NH₃ y CH₄ no están en la norma y se reportan solo como concentración. Un gas en 0 se toma como sin lectura. Unidades: O₃, NO₂, CO y H₂S en ppb; NH₃ en ppm; CH₄ en %. Un recorrido se corta tras 10 min sin datos en modo móvil. Horas en UTC-6.</p>
+    <div class="note"><b>Cómo se calcula</b>
+      <ul>
+        <li><b>Exposición:</b> promedio de los tramos con los intervalos de la NOM‑172; manda el contaminante con peor categoría. No es el IAS oficial.</li>
+        <li><b>Promedio 5 min:</b> cada punto con los 5 minutos anteriores.</li>
+        <li><b>Solo concentración:</b> H₂S, NH₃ y CH₄ (fuera de la norma). Un gas en 0 cuenta como sin lectura.</li>
+        <li><b>Unidades:</b> O₃, NO₂, CO y H₂S en ppb · NH₃ en ppm · CH₄ en %. Corte tras 10 min sin datos · horas UTC‑6.</li>
+      </ul>
+    </div>
   </div>
   <footer>
     <nav class="flinks" aria-label="Smability y AIreGPT">
