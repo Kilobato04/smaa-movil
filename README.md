@@ -46,6 +46,12 @@ python3 -m http.server 8080
 - Los puntos aislados (ida y vuelta del GPS) y los fragmentos sueltos de menos de 3 puntos o 20 m se quitan. Arriba del recorrido se indica cuántos puntos y saltos se descartaron.
 - El botón **Calles** ajusta la ruta a la red peatonal con Map Matching de Mapbox (perfil a pie, radio de 25 m). Vuelve a pulsarlo para ver la ruta filtrada sin ajuste. Usa el mismo token de Mapbox.
 
+## Perfil 3D y horas
+
+- **Perfil: suave** (por defecto) dibuja el perfil como rebanadas de 3 m con el valor suavizado por un promedio gaussiano de 20 m entre tramos vecinos. **Perfil: bloques** vuelve a un bloque por tramo.
+- Todas las horas se muestran en tiempo del centro de México (UTC-6). La tabla de tramos y el popup indican la hora de inicio y fin de cada tramo.
+- En celular, toca un tramo para ver el popup; toca fuera para cerrarlo.
+
 ## Configuración
 
 Al inicio del script de `index.html`:
