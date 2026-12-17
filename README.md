@@ -1,2 +1,61 @@
-# smaa-movil
-App para visualización de recorridos móviles
+# SMAA Recorridos
+
+App web (escritorio y smartphone) para ver los recorridos en modo móvil del monitor de aire SMAA sobre un mapa 3D de Mapbox. Lee la API del dispositivo en vivo y se actualiza cada minuto.
+
+## Archivos
+
+| Archivo | Para qué sirve |
+|---|---|
+| `index.html` | La app completa (interfaz, mapa, gráficas). |
+| `smaa-ias.js` | Cálculo del Índice AIRE Y SALUD (NOM-172-SEMARNAT-2023) y promedios. |
+| `netlify.toml` | Configuración de Netlify: publica la raíz y genera `config.js` con el token. |
+| `config.example.js` | Plantilla de `config.js` para probar en local. |
+| `.gitignore` | Archivos que Git no debe subir (incluye `config.js`). |
+
+No hay dependencias. Mapbox GL JS y las fuentes se cargan desde su CDN.
+
+## Token de Mapbox
+
+El token no se guarda en el repositorio (GitHub bloquea los pushes que lo contienen). La app lo lee de `config.js`:
+
+- **En Netlify:** agrega la variable de entorno `MAPBOX_TOKEN` con tu token público (`pk.…`). El build de `netlify.toml` crea `config.js` con ella.
+- **En local:** copia `config.example.js` como `config.js` y pon tu token.
+
+Recomendado: en Mapbox, en **Tokens**, agrega en **URL restrictions** la URL de Netlify (y tu dominio, si lo usas), porque el token público siempre queda visible en el navegador.
+
+## Probar en tu computadora
+
+Crea `config.js` (ver arriba) y sirve la carpeta:
+
+```bash
+python3 -m http.server 8080
+# luego abre http://localhost:8080
+```
+
+## Desplegar en Netlify
+
+1. En Netlify elige **Add new site > Import an existing project > GitHub** y selecciona `Kilobato04/smaa-movil`.
+2. Rama `main`. Build command y Publish directory ya vienen de `netlify.toml` (no los cambies).
+3. En **Environment variables** agrega `MAPBOX_TOKEN` con tu token público de Mapbox.
+4. Pulsa **Deploy**. En un minuto tendrás una URL tipo `https://<nombre>.netlify.app`.
+5. Cada cambio que llegue a `main` vuelve a publicar el sitio solo.
+
+## Configuración
+
+Al inicio del script de `index.html`:
+- `TOKEN`: se toma de `config.js` (`window.SMAA_CONFIG.mapboxToken`).
+- `API`: endpoint `getData` del SMAA.
+- `REFRESH_MS` (60000): cada cuánto se actualiza.
+- `GAP_S` (600): segundos sin datos que cortan un recorrido.
+- `SMOOTH_S` (300): ventana del promedio móvil de 5 min.
+
+El ID del dispositivo y la ventana de horas se cambian desde la app.
+
+## Cómo se calcula
+
+- **Recorridos:** registros con `mode = 1` y `gps`. Un recorrido termina tras 10 min sin datos.
+- **Promedios entre puntos:** cada tramo promedia los valores de sus dos extremos.
+- **IAS del recorrido:** intervalos de la NOM-172-SEMARNAT-2023 (PM con los valores vigentes desde 2026) aplicados al promedio del recorrido y a cada tramo.
+- **IAS oficial:** promedios móviles de la norma sobre todo el historial (1 h O₃ y NO₂, 8 h CO, 12 h ponderado PM).
+- **IAS definitivo:** el contaminante con la peor categoría. Solo cuentan PM2.5, PM10, O₃, NO₂ y CO; H₂S, NH₃ y CH₄ se reportan como concentración.
+- **Unidades del equipo:** O₃, NO₂, CO y H₂S en ppb; NH₃ en ppm; CH₄ en %. Un gas en 0 se toma como sin lectura.
