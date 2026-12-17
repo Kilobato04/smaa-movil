@@ -91,7 +91,7 @@ td{font-variant-numeric:tabular-nums}
 .pill{display:inline-block;width:16px;height:16px;border-radius:4px;vertical-align:middle}
 .sep td{color:var(--mute);font:600 9.5px/1.2 var(--mono);letter-spacing:.12em;text-transform:uppercase;padding-top:16px}
 .prof{background:var(--card);border:1px solid var(--line);border-radius:12px;padding-top:6px}
-#prof{width:100%;height:140px;display:block;touch-action:pan-y}
+#prof{width:100%;height:172px;display:block;touch-action:pan-y}
 .exportb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 #cmpT td.a{color:var(--ink)}#cmpT td.b{color:var(--aire)}#cmpT .up{color:var(--alert)}#cmpT .dn{color:var(--vida)}
 #cmpT th:nth-child(3),#cmpT td.b{border-left:1px dashed var(--line)}
@@ -518,8 +518,8 @@ function renderTable(){
 
 // ---------- Perfil ----------
 function drawProfile(){
-  const svg=$('prof'),W=svg.clientWidth||360,Ht=svg.clientHeight||140,t=cur;if(!t)return;
-  const P={l:44,r:12,t:10,b:22};
+  const svg=$('prof'),W=svg.clientWidth||360,Ht=svg.clientHeight||172,t=cur;if(!t)return;
+  const P={l:44,r:12,t:24,b:40};
   const pts=t.segs.map(s=>({x:(s.a.dist+s.b.dist)/2,y:sv(s,varK),s})).filter(p=>p.y!=null);
   // Recorrido a comparar: se reescala a la distancia del principal para leerlos lado a lado.
   const cp=cmpT?cmpT.segs.map(s=>({x:(s.a.dist+s.b.dist)/2/Math.max(1,cmpT.dist)*Math.max(1,t.dist),y:sv(s,varK)})).filter(p=>p.y!=null):[];
@@ -532,18 +532,26 @@ function drawProfile(){
   const[rn,rx]=range();
   const stops=pts.map(p=>`<stop offset="${(p.x/xm*100).toFixed(2)}%" stop-color="${colorFor(varK,p.y,rn,rx)}"/>`).join('');
   const lab=y=>varK==='ias'?catN(y).split(' ')[0]:fmt(y,V[varK].d);
+  // Eje X doble: distancia arriba y hora UTC-6 abajo, en marcas parejas a lo largo del recorrido.
+  const n=W>330?5:4,ticks=Array.from({length:n},(_,i)=>{const d=i/(n-1)*xm,x=X(d),an=i===0?'start':i===n-1?'end':'middle';
+    return `<line x1="${x}" x2="${x}" y1="${Ht-P.b}" y2="${Ht-P.b+4}" stroke="rgba(148,163,184,.35)"/>`+
+      `<text x="${x}" y="${Ht-P.b+16}" fill="#7d8ba1" font-size="11" text-anchor="${an}">${fmt(d/1000,2)} km</text>`+
+      `<text x="${x}" y="${Ht-P.b+31}" fill="#b4c0d3" font-size="11" text-anchor="${an}">${hm(timeAt(t,d))}</text>`}).join('');
   svg.innerHTML=`<defs><linearGradient id="gr" x1="0" x2="1">${stops}</linearGradient></defs>
    <line x1="${P.l}" x2="${W-P.r}" y1="${Y(mx)}" y2="${Y(mx)}" stroke="rgba(148,163,184,.16)"/><line x1="${P.l}" x2="${W-P.r}" y1="${Y(mn)}" y2="${Y(mn)}" stroke="rgba(148,163,184,.16)"/>
    <path d="${line}L${X(pts[pts.length-1].x)},${Ht-P.b}L${X(pts[0].x)},${Ht-P.b}Z" fill="url(#gr)" opacity=".28"/>
    <path d="${line}" fill="none" stroke="url(#gr)" stroke-width="2.5" stroke-linejoin="round"/>${cmpPath}
    <text x="${P.l-6}" y="${Y(mx)+4}" fill="#7d8ba1" font-size="11" text-anchor="end">${lab(mx)}</text>
    <text x="${P.l-6}" y="${Y(mn)+4}" fill="#7d8ba1" font-size="11" text-anchor="end">${lab(mn)}</text>
-   <text x="${P.l}" y="${Ht-6}" fill="#7d8ba1" font-size="11">0 km</text>
-   <text x="${W-P.r}" y="${Ht-6}" fill="#7d8ba1" font-size="11" text-anchor="end">${fmt(xm/1000,2)} km</text>
-   <line id="cur" y1="${P.t}" y2="${Ht-P.b}" stroke="#fff" opacity="0"/>`;
+   ${ticks}
+   <line id="cur" y1="${P.t}" y2="${Ht-P.b}" stroke="#fff" opacity="0"/>
+   <text id="curL" y="${P.t-8}" fill="#f1f5f9" font-size="11" font-weight="600" opacity="0"></text>`;
   svg.onpointermove=e=>{const r=svg.getBoundingClientRect(),d=(e.clientX-r.left-P.l)/(W-P.l-P.r)*xm;let b=pts[0];for(const p of pts)if(Math.abs(p.x-d)<Math.abs(b.x-d))b=p;hover(b.s)};
   svg.onpointerleave=()=>hover(null);
 }
+// Hora en una distancia del recorrido (interpolando entre lecturas).
+function timeAt(t,d){const p=t.pts;let lo=0,hi=p.length-1;if(d<=p[0].dist)return p[0].t;if(d>=p[hi].dist)return p[hi].t;
+  while(hi-lo>1){const m=(lo+hi)>>1;if(p[m].dist<d)lo=m;else hi=m}const a=p[lo],b=p[hi],f=(d-a.dist)/((b.dist-a.dist)||1);return a.t+(b.t-a.t)*f}
 const profRO=new ResizeObserver(()=>cur&&drawProfile());profRO.observe($('prof'));
 
 // ---------- Mapa ----------
@@ -680,14 +688,15 @@ function fitTrip(){const b=new mapboxgl.LngLatBounds();cur.pts.forEach(p=>b.exte
 function mapPad(){return isMobile()?{top:60,left:30,right:30,bottom:Math.min(sheetPx()+20,innerHeight*.62)}:70}
 function hover(s,pt){
   const tip=$('tip'),line=document.querySelector('#prof #cur');
-  if(!s){tip.style.display='none';marker.remove();if(line)line.setAttribute('opacity',0);return}
+  if(!s){tip.style.display='none';marker.remove();if(line)line.setAttribute('opacity',0);const L=document.querySelector('#prof #curL');if(L)L.setAttribute('opacity',0);return}
   const p=s.b,mm=matchOn&&mmCache.get(mmKey(cur));marker.setLngLat((mm&&mm.snap[p.t])||p.ll).addTo(map);
   const v=V[varK],x=sv(s,varK),il=sv(s,'ias');
   const shown=varK==='ias'?catN(x):fmt(x,v.d)+' '+v.u;
   tip.innerHTML=`<b>${hms(s.a.t)}–${hms(p.t)}</b> <small>UTC-6</small><br>km ${fmt(s.a.dist/1000,2)}–${fmt(p.dist/1000,2)} · ${fmt(s.len)} m<br>${v.n}: <b>${shown}</b>${smooth?' (5 min)':''}<br>Temp ${fmt(s.v.temperature,1)} °C · Hum ${fmt(s.v.humidity)} %<br><i style="background:${catC(il)}"></i>IAS tramo: <b>${catN(il)}</b><br><i style="background:${catC(s.off.level)}"></i>IAS oficial: <b>${catN(s.off.level)}</b>`;
   const sp=pt||map.project(p.ll);tip.style.display='block';
   tip.style.left=Math.max(8,Math.min(sp.x+14,map.getContainer().clientWidth-190))+'px';tip.style.top=Math.max(8,sp.y-120)+'px';
-  if(line){const W=$('prof').clientWidth,X=44+p.dist/Math.max(1,cur.dist)*(W-56);line.setAttribute('x1',X);line.setAttribute('x2',X);line.setAttribute('opacity',.8)}
+  if(line){const W=$('prof').clientWidth,X=44+p.dist/Math.max(1,cur.dist)*(W-56);line.setAttribute('x1',X);line.setAttribute('x2',X);line.setAttribute('opacity',.8);
+    const L=document.querySelector('#prof #curL');if(L){L.textContent=`${hms(p.t)} · ${fmt(p.dist/1000,2)} km`;L.setAttribute('x',X);L.setAttribute('text-anchor',X<110?'start':X>W-110?'end':'middle');L.setAttribute('opacity',1)}}
 }
 
 // ---------- Map Matching (ajuste a calles) ----------
