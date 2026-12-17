@@ -845,12 +845,23 @@ async function shareImg(){
   c.textAlign='right';c.fillStyle='#22d3ee';c.font=F(600,22,'m');c.fillText('SMAA · RECORRIDO',W-64,96);
   c.textAlign='left';c.fillStyle='#f1f5f9';c.font=F(800,60);c.fillText(dayLbl(t.pts[0].t).replace(/^./,m=>m.toUpperCase()),64,200);
   c.fillStyle='#b4c0d3';c.font=F(500,30);c.fillText(`${hm(t.pts[0].t)} – ${hm(t.pts[t.pts.length-1].t)} · ${$('dev').value} · UTC-6`,64,246);
-  // Ruta: proyección equirrectangular ajustada al recuadro, coloreada por IAS de cada tramo
+  // Ruta sobre el mapa base: imagen estática de Mapbox (dark-v11) centrada en el recorrido.
+  // Se calcula centro y zoom en Web Mercator (teselas de 512 px) para que la ruta dibujada caiga exacto sobre las calles.
   const bx={x:64,y:290,w:W-128,h:520};c.fillStyle='rgba(8,14,27,.55)';rr(c,bx.x,bx.y,bx.w,bx.h,24);c.fill();
-  const lat0=t.pts[0].ll[1]*Math.PI/180,P=t.pts.map(q=>[q.ll[0]*Math.cos(lat0),q.ll[1]]);
-  const xs=P.map(p=>p[0]),ys=P.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
-  const sc=Math.min((bx.w-120)/Math.max(1e-9,x1-x0),(bx.h-120)/Math.max(1e-9,y1-y0)),ox=bx.x+bx.w/2-(x0+x1)/2*sc,oy=bx.y+bx.h/2+(y0+y1)/2*sc;
-  const pr=q=>[q.ll[0]*Math.cos(lat0)*sc+ox,oy-q.ll[1]*sc];
+  const mx=ll=>(ll[0]+180)/360,my=ll=>{const r=ll[1]*Math.PI/180;return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2};
+  const M=t.pts.map(q=>[mx(q.ll),my(q.ll)]),X=M.map(m=>m[0]),Y=M.map(m=>m[1]);
+  const x0=Math.min(...X),x1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y),cx=(x0+x1)/2,cy=(y0+y1)/2;
+  const z=Math.min(17,Math.max(1,Math.log2(Math.min((bx.w-140)/Math.max(1e-12,x1-x0),(bx.h-140)/Math.max(1e-12,y1-y0))/512)));
+  const ws=512*2**z,pr=q=>[bx.x+bx.w/2+(mx(q.ll)-cx)*ws,bx.y+bx.h/2+(my(q.ll)-cy)*ws];
+  if(TOKEN){
+    const lon=cx*360-180,lat=Math.atan(Math.sinh(Math.PI*(1-2*cy)))*180/Math.PI;
+    const url=`https://api.mapbox.com/styles/v1/mapbox/dark-v11/static/${lon.toFixed(6)},${lat.toFixed(6)},${z.toFixed(3)},0/${bx.w}x${bx.h}@2x?access_token=${encodeURIComponent(TOKEN)}`;
+    const im=new Image();im.crossOrigin='anonymous';im.src=url;
+    const ok=await new Promise(r=>{im.onload=()=>r(true);im.onerror=()=>r(false);setTimeout(()=>r(false),8000)});
+    if(ok&&im.naturalWidth){c.save();rr(c,bx.x,bx.y,bx.w,bx.h,24);c.clip();c.drawImage(im,bx.x,bx.y,bx.w,bx.h);
+      const vg=c.createLinearGradient(0,bx.y,0,bx.y+bx.h);vg.addColorStop(0,'rgba(6,15,31,.25)');vg.addColorStop(1,'rgba(6,15,31,.05)');c.fillStyle=vg;c.fillRect(bx.x,bx.y,bx.w,bx.h);c.restore();
+      c.strokeStyle='rgba(148,163,184,.25)';c.lineWidth=2;rr(c,bx.x,bx.y,bx.w,bx.h,24);c.stroke()}
+  }
   c.lineCap='round';c.lineJoin='round';
   t.segs.forEach(s=>{const[a,b]=[pr(s.a),pr(s.b)];c.strokeStyle='rgba(0,0,0,.55)';c.lineWidth=18;c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke()});
   t.segs.forEach(s=>{const[a,b]=[pr(s.a),pr(s.b)];c.strokeStyle=catC(s.v.ias);c.lineWidth=10;c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke()});

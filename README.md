@@ -63,7 +63,7 @@ python3 -m http.server 8080
 - **Puntos crudos:** cada lectura en su posición GPS, coloreada por concentración (sin IAS); los puntos descartados por el filtro de saltos salen en gris hueco.
 - **Mapa de calor:** celdas de 40 m con el promedio de todas las lecturas de los recorridos del periodo o fecha elegidos. Los contaminantes de la norma se colorean por IAS (indicativo); el resto por rampa de concentración.
 - **Comparar:** elige un segundo recorrido; se dibuja punteado con la misma escala de color, se superpone en el perfil y una tabla muestra métricas, IAS y promedios con la diferencia.
-- **Imagen:** resumen de 1080×1350 con la ruta, cifras, IAS y promedios en el estilo de Smability. En celular abre el menú de compartir; en escritorio se descarga.
+- **Imagen:** resumen de 1080×1350 con la ruta sobre el mapa base (Mapbox Static Images, estilo dark-v11), cifras, IAS y promedios en el estilo de Smability. En celular abre el menú de compartir; en escritorio se descarga.
 
 ## Diseño
 
