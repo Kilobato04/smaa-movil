@@ -92,7 +92,12 @@ td{font-variant-numeric:tabular-nums}
 .sep td{color:var(--mute);font:600 9.5px/1.2 var(--mono);letter-spacing:.12em;text-transform:uppercase;padding-top:16px}
 .prof{background:var(--card);border:1px solid var(--line);border-radius:12px;padding-top:6px}
 #prof{width:100%;height:140px;display:block;touch-action:pan-y}
-.exportb{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.exportb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#cmpT td.a{color:var(--ink)}#cmpT td.b{color:var(--aire)}#cmpT .up{color:var(--alert)}#cmpT .dn{color:var(--vida)}
+#cmpT th:nth-child(3),#cmpT td.b{border-left:1px dashed var(--line)}
+#cmpT td:first-child{white-space:normal}#cmpT th small{display:block;font-size:9px;letter-spacing:.06em}#cmpT td,#cmpT th{padding-left:4px;padding-right:4px}
+.cmpnote{font-size:12px;color:var(--mute);margin:6px 0 0}
+.dsw{display:inline-block;width:22px;height:0;border-top:2px dashed var(--aire);vertical-align:middle;margin-right:6px}
 .exportb button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;height:auto;padding:10px 12px;text-align:left;line-height:1.3}
 .exportb b{font-size:14px}.exportb small{color:var(--mute);font-size:12px}
 details{margin:20px 0 0;border-top:1px solid var(--line);padding-top:12px}
@@ -187,6 +192,9 @@ footer svg{height:18px;width:auto;opacity:.8}
       <div class="when" id="when">—</div>
     </div>
 
+    <div class="row"><h2>Comparar</h2><select id="cmp" aria-label="Recorrido para comparar"><option value="">Sin comparar</option></select></div>
+    <div id="cmpBox" hidden><div class="tw"><table id="cmpT"></table></div><p class="cmpnote">En el mapa, el segundo recorrido va con línea punteada y la misma escala de color. En el perfil, punteado y a lo largo de su propia distancia.</p></div>
+
     <h2>Índice AIRE Y SALUD</h2>
     <div class="ias2">
       <div class="iasc none" id="iasTrip"></div>
@@ -207,6 +215,7 @@ footer svg{height:18px;width:auto;opacity:.8}
     <div class="exportb">
       <button id="xCsv"><b>CSV</b><small>Tramos con promedios e IAS</small></button>
       <button id="xGpx"><b>GPX</b><small>Ruta con valores por punto</small></button>
+      <button id="xImg"><b>Imagen</b><small>Resumen para compartir</small></button>
     </div>
 
     <details>
@@ -223,6 +232,7 @@ footer svg{height:18px;width:auto;opacity:.8}
   <div class="fab">
     <button id="b3d" class="on" aria-pressed="true">3D</button>
     <button id="bSoft" class="on" aria-pressed="true" title="Alterna el perfil 3D entre curva suave y bloques por tramo">Perfil: suave</button>
+    <button id="bHeat" aria-pressed="false" title="Promedio por celda de todos los recorridos del periodo o fecha elegidos">Mapa de calor</button>
     <button id="bRaw" aria-pressed="false" title="Muestra cada lectura como punto con su concentración, sin IAS">Puntos crudos</button>
     <button id="bSm" aria-pressed="false" title="Suaviza los valores con un promedio móvil de 5 minutos">Promedio 5 min</button>
     <button id="bPlay">▶ Recorrer</button>
@@ -244,7 +254,7 @@ const TOKEN=(window.SMAA_CONFIG&&window.SMAA_CONFIG.mapboxToken)||'';
 const API='https://jciiy1ok97.execute-api.us-east-1.amazonaws.com/default/getData';
 const REFRESH_MS=60000,GAP_S=600,SMOOTH_S=300,H=3600;
 // Perfil 3D suave: rebanadas de SOFT_STEP m con el valor suavizado por un kernel gaussiano de SOFT_SIGMA m.
-const SOFT_STEP=3,SOFT_SIGMA=20;
+const SOFT_STEP=3,SOFT_SIGMA=20,HEAT_M=40;
 // Saltos de GPS: un tramo se descarta (no se dibuja ni se promedia) si mide más de JUMP_M
 // o si implica más de JUMP_KMH con al menos JUMP_MIN_M. Calibrado con SMAA_017: el 95 % de
 // los tramos mide menos de 40 m y va a menos de 9 km/h; los saltos falsos van de 97 m a 2.5 km.
@@ -286,7 +296,7 @@ const darkTxt=l=>l===4||l===5;
 function hav(a,b){const R=6371000,r=Math.PI/180,dLa=(b[1]-a[1])*r,dLo=(b[0]-a[0])*r;const s=Math.sin(dLa/2)**2+Math.cos(a[1]*r)*Math.cos(b[1]*r)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(s))}
 const mean=a=>{const b=a.filter(x=>x!=null);return b.length?b.reduce((s,x)=>s+x,0)/b.length:null};
 
-let all=[],trips=[],cur=null,varK='pm25',is3D=true,smooth=false,soft=true,rawOn=false,play=null,lastKey='',matchOn=false;
+let all=[],trips=[],cur=null,varK='pm25',is3D=true,smooth=false,soft=true,rawOn=false,heatOn=false,cmpT=null,play=null,lastKey='',matchOn=false;
 const mmCache=new Map();
 
 // ---------- Datos ----------
@@ -415,7 +425,25 @@ function renderDays(){
   sel.innerHTML=`<option value="">Todas las fechas (${trips.length})</option>`+ks.map(k=>`<option value="${k}">${dayLbl(c[k].t)} · ${c[k].n} recorrido${c[k].n>1?'s':''}</option>`).join('');
   sel.value=ks.includes(v)?v:'';
 }
+function renderCmp(){
+  const sel=$('cmp');if(cmpT&&(!trips.includes(cmpT)||cmpT===cur))cmpT=trips.find(t=>t.id===cmpT.id&&t!==cur)||null;
+  sel.innerHTML='<option value="">Sin comparar</option>'+trips.filter(t=>t!==cur).map(t=>`<option value="${t.id}">${tfmt(t.pts[0].t)} · ${fmt(t.dist/1000,2)} km</option>`).join('');
+  sel.value=cmpT?cmpT.id:'';renderCmpTable();
+}
+// Tabla A vs B: métricas del recorrido, IAS y promedios de cada variable con la diferencia.
+function renderCmpTable(){
+  const box=$('cmpBox');box.hidden=!cmpT||!cur;if(box.hidden)return;
+  const sd=t=>new Date(t.pts[0].t*1000).toLocaleDateString('es-MX',{timeZone:TZ,day:'numeric',month:'short'});
+  const a=cur,b=cmpT,d=(x,y,dd)=>x==null||y==null?'':`<span class="${y>x?'up':y<x?'dn':''}">${y>x?'+':''}${fmt(y-x,dd)}</span>`;
+  const rows=[
+    ['Distancia (km)',a.dist/1000,b.dist/1000,2],['Duración (min)',a.dur/60,b.dur/60,0],['Velocidad (km/h)',a.mov?a.dist/a.mov*3.6:null,b.mov?b.dist/b.mov*3.6:null,1]
+  ].map(([n,x,y,dd])=>`<tr><td>${n}</td><td class="a">${fmt(x,dd)}</td><td class="b">${fmt(y,dd)}</td><td>${x==null||y==null?'':`${y>x?'+':''}${fmt(y-x,dd)}`}</td></tr>`).join('')+
+  `<tr><td>IAS del recorrido</td><td class="a">${catN(a.ias.level)}</td><td class="b">${catN(b.ias.level)}</td><td></td></tr>`+
+  VARS.filter(v=>a.avg[v.k]!=null||b.avg[v.k]!=null).map(v=>`<tr><td>${v.n} <small>${v.u}</small></td><td class="a">${fmt(a.avg[v.k],v.d)}</td><td class="b">${fmt(b.avg[v.k],v.d)}</td><td>${d(a.avg[v.k],b.avg[v.k],v.d)}</td></tr>`).join('');
+  $('cmpT').innerHTML=`<thead><tr><th></th><th>${hm(a.pts[0].t)}<small>${sd(a)}</small></th><th style="color:var(--aire)">${hm(b.pts[0].t)}<small>${sd(b)}</small></th><th>Dif.</th></tr></thead><tbody>${rows}</tbody>`;
+}
 function renderTrips(){
+  renderCmp();
   const list=shown();
   if(!list.length){$('trips').innerHTML='<div class="empty">No hay recorridos en esta fecha.</div>';return}
   $('trips').innerHTML=list.map(t=>[t,trips.indexOf(t)]).map(([t,i])=>`<button class="trip${cur&&cur.id===t.id?' on':''}" data-i="${i}"><b>${tfmt(t.pts[0].t)}</b><small>${fmt(t.dist/1000,2)} km · ${Math.round(t.dur/60)} min</small></button>`).join('');
@@ -458,7 +486,7 @@ function renderVars(){
    ${VARS.filter(x=>!NORM.includes(x.k)).map(row).join('')}</tbody>`;
 }
 const sv=(s,k)=>(smooth?s.s:s.v)[k];
-function range(){const a=cur.segs.map(s=>sv(s,varK)).filter(x=>x!=null);return a.length?[Math.min(...a),Math.max(...a)]:[0,1]}
+function range(){const a=[...cur.segs,...(cmpT?cmpT.segs:[])].map(s=>sv(s,varK)).filter(x=>x!=null);return a.length?[Math.min(...a),Math.max(...a)]:[0,1]}
 function colorFor(k,x,mn,mx){
   if(x==null)return NONE;
   if(k==='ias')return catC(x);
@@ -471,14 +499,16 @@ function renderVar(){
   drawProfile();paintMap();legend();
 }
 function legend(){
+  if(heatOn&&heatInfo){const v=V[rawK()],h=heatInfo,byIas=NORM.includes(rawK());
+    $('legend').innerHTML=`<b>Mapa de calor · ${v.n}</b> (${v.u})<br>promedio por celda de ${HEAT_M} m · ${h.trips} recorrido${h.trips>1?'s':''}<div class="sw">${(byIas?CATS.map(c=>c.color):RAMP).map(c=>`<i style="background:${c}"></i>`).join('')}</div><div class="ends"><span>${byIas?'Buena':fmt(h.mn,v.d)}</span><span>${byIas?'Ext. mala':fmt(h.mx,v.d)}</span></div>`;return}
   if(rawOn&&cur){const v=V[rawK()],[a,b]=rawRange();
     $('legend').innerHTML=`<b>${v.n}</b> (${v.u}) · lectura por punto<div class="sw">${RAMP.map(c=>`<i style="background:${c}"></i>`).join('')}</div><div class="ends"><span>${fmt(a,v.d)}</span><span>${fmt(b,v.d)}</span></div>${cur.drop.length?`<div class="ends"><span>○ ${cur.drop.length} descartado${cur.drop.length>1?'s':''}</span></div>`:''}`;return}
-  const v=V[varK];
+  const v=V[varK],cm=cmpT?`<div class="ends"><span><i class="dsw"></i>${tfmt(cmpT.pts[0].t)}</span></div>`:'';
   if(varK==='ias'||NORM.includes(varK)){
-    $('legend').innerHTML=`<b>${v.n}</b>${v.u?' ('+v.u+')':''} · color por IAS<div class="sw">${CATS.map(c=>`<i style="background:${c.color}"></i>`).join('')}</div><div class="ends"><span>Buena</span><span>Ext. mala</span></div>${is3D?'<div class="ends"><span>Altura: picos y valles del recorrido</span></div>':''}`;
+    $('legend').innerHTML=`<b>${v.n}</b>${v.u?' ('+v.u+')':''} · color por IAS<div class="sw">${CATS.map(c=>`<i style="background:${c.color}"></i>`).join('')}</div><div class="ends"><span>Buena</span><span>Ext. mala</span></div>${cm}${is3D?'<div class="ends"><span>Altura: picos y valles del recorrido</span></div>':''}`;
   }else{
     const[mn,mx]=range();
-    $('legend').innerHTML=`<b>${v.n}</b> (${v.u})<div class="sw">${RAMP.map(c=>`<i style="background:${c}"></i>`).join('')}</div><div class="ends"><span>${fmt(mn,v.d)}</span><span>${fmt(mx,v.d)}</span></div>`;
+    $('legend').innerHTML=`<b>${v.n}</b> (${v.u})<div class="sw">${RAMP.map(c=>`<i style="background:${c}"></i>`).join('')}</div><div class="ends"><span>${fmt(mn,v.d)}</span><span>${fmt(mx,v.d)}</span></div>${cm}`;
   }
 }
 function renderTable(){
@@ -491,18 +521,21 @@ function drawProfile(){
   const svg=$('prof'),W=svg.clientWidth||360,Ht=svg.clientHeight||140,t=cur;if(!t)return;
   const P={l:44,r:12,t:10,b:22};
   const pts=t.segs.map(s=>({x:(s.a.dist+s.b.dist)/2,y:sv(s,varK),s})).filter(p=>p.y!=null);
+  // Recorrido a comparar: se reescala a la distancia del principal para leerlos lado a lado.
+  const cp=cmpT?cmpT.segs.map(s=>({x:(s.a.dist+s.b.dist)/2/Math.max(1,cmpT.dist)*Math.max(1,t.dist),y:sv(s,varK)})).filter(p=>p.y!=null):[];
   if(pts.length<2){svg.innerHTML=`<text x="50%" y="50%" fill="#7d8ba1" font-size="13" text-anchor="middle">Sin lecturas de ${V[varK].n} en este recorrido</text>`;svg.onpointermove=null;return}
-  const xm=Math.max(1,t.dist);let mn=Math.min(...pts.map(p=>p.y)),mx=Math.max(...pts.map(p=>p.y));
+  const xm=Math.max(1,t.dist),ys=[...pts,...cp].map(p=>p.y);let mn=Math.min(...ys),mx=Math.max(...ys);
   if(varK==='ias'){mn=1;mx=Math.max(2,mx)}else if(mx===mn){mx+=1;mn=Math.max(0,mn-1)}
   const X=x=>P.l+x/xm*(W-P.l-P.r),Y=y=>Ht-P.b-(y-mn)/(mx-mn)*(Ht-P.t-P.b);
   const line=pts.map((p,i)=>(i?'L':'M')+X(p.x).toFixed(1)+','+Y(p.y).toFixed(1)).join('');
+  const cmpPath=cp.length>1?`<path d="${cp.map((p,i)=>(i?'L':'M')+X(p.x).toFixed(1)+','+Y(p.y).toFixed(1)).join('')}" fill="none" stroke="#60a5fa" stroke-width="1.6" stroke-dasharray="4 3" opacity=".9"/>`:'';
   const[rn,rx]=range();
   const stops=pts.map(p=>`<stop offset="${(p.x/xm*100).toFixed(2)}%" stop-color="${colorFor(varK,p.y,rn,rx)}"/>`).join('');
   const lab=y=>varK==='ias'?catN(y).split(' ')[0]:fmt(y,V[varK].d);
   svg.innerHTML=`<defs><linearGradient id="gr" x1="0" x2="1">${stops}</linearGradient></defs>
    <line x1="${P.l}" x2="${W-P.r}" y1="${Y(mx)}" y2="${Y(mx)}" stroke="rgba(148,163,184,.16)"/><line x1="${P.l}" x2="${W-P.r}" y1="${Y(mn)}" y2="${Y(mn)}" stroke="rgba(148,163,184,.16)"/>
    <path d="${line}L${X(pts[pts.length-1].x)},${Ht-P.b}L${X(pts[0].x)},${Ht-P.b}Z" fill="url(#gr)" opacity=".28"/>
-   <path d="${line}" fill="none" stroke="url(#gr)" stroke-width="2.5" stroke-linejoin="round"/>
+   <path d="${line}" fill="none" stroke="url(#gr)" stroke-width="2.5" stroke-linejoin="round"/>${cmpPath}
    <text x="${P.l-6}" y="${Y(mx)+4}" fill="#7d8ba1" font-size="11" text-anchor="end">${lab(mx)}</text>
    <text x="${P.l-6}" y="${Y(mn)+4}" fill="#7d8ba1" font-size="11" text-anchor="end">${lab(mn)}</text>
    <text x="${P.l}" y="${Ht-6}" fill="#7d8ba1" font-size="11">0 km</text>
@@ -533,6 +566,16 @@ map.on('load',()=>{
   map.addLayer({id:'ptsDrop',type:'circle',source:'pts',filter:['==',['get','drop'],1],layout:{visibility:'none'},paint:{'circle-radius':['interpolate',['linear'],['zoom'],12,2.5,17,6],'circle-color':'rgba(0,0,0,0)','circle-stroke-color':'#7d8ba1','circle-stroke-width':1.5}});
   map.addLayer({id:'ptsC',type:'circle',source:'pts',filter:['==',['get','drop'],0],layout:{visibility:'none'},paint:{'circle-radius':['interpolate',['linear'],['zoom'],12,3,17,8],'circle-color':['get','color'],'circle-stroke-color':'#050a14','circle-stroke-width':1}});
   map.addLayer({id:'ptsL',type:'symbol',source:'pts',minzoom:16,filter:['==',['get','drop'],0],layout:{visibility:'none','text-field':['get','label'],'text-size':11,'text-offset':[0,-1.2],'text-allow-overlap':false,'text-font':['DIN Pro Medium','Arial Unicode MS Regular']},paint:{'text-color':'#f1f5f9','text-halo-color':'#050a14','text-halo-width':1.4}});
+  // Segundo recorrido (comparar): línea punteada con la misma escala de color.
+  map.addSource('cmp',{type:'geojson',data:fc});
+  map.addLayer({id:'cmpCasing',type:'line',source:'cmp',layout:{visibility:'none','line-cap':'round'},paint:{'line-color':'#050a14','line-width':7,'line-opacity':.6}});
+  map.addLayer({id:'cmpLine',type:'line',source:'cmp',layout:{visibility:'none'},paint:{'line-color':['get','color'],'line-width':4,'line-dasharray':[1.2,1]}});
+  // Mapa de calor: celdas de HEAT_M m con el promedio de todas las lecturas de los recorridos elegidos.
+  map.addSource('heat',{type:'geojson',data:fc});
+  map.addLayer({id:'heat',type:'fill',source:'heat',layout:{visibility:'none'},paint:{'fill-color':['get','color'],'fill-opacity':['interpolate',['linear'],['get','n'],1,.45,8,.85],'fill-outline-color':'rgba(5,10,20,.6)'}});
+  map.on('mousemove','heat',e=>{map.getCanvas().style.cursor='pointer';hoverHeat(e.features[0].properties,e.point)});
+  map.on('mouseleave','heat',()=>{map.getCanvas().style.cursor='';hover(null)});
+  map.on('click','heat',e=>hoverHeat(e.features[0].properties,e.point));
   map.addLayer({id:'ends',type:'circle',source:'ends',paint:{'circle-radius':7,'circle-color':['get','c'],'circle-stroke-color':'#fff','circle-stroke-width':2}});
   mapReady=true;if(pending){const f=pending;pending=null;f()}
   for(const id of['line','walls']){
@@ -547,7 +590,7 @@ map.on('load',()=>{
     map.on('mouseleave',id,()=>{map.getCanvas().style.cursor='';hover(null)});
     map.on('click',id,e=>hoverPt(q(e),e.point,e.features[0].properties.drop));
   }
-  map.on('click',e=>{if(!map.queryRenderedFeatures(e.point,{layers:['line','walls','ptsC','ptsDrop']}).length)hover(null)});
+  map.on('click',e=>{if(!map.queryRenderedFeatures(e.point,{layers:['line','walls','ptsC','ptsDrop','heat']}).length)hover(null)});
 });
 function wall(a,b,w){
   const lat=(a[1]+b[1])/2*Math.PI/180,mx=1/(111320*Math.cos(lat)),my=1/110540;
@@ -570,6 +613,8 @@ function paintMap(){
   const t=cur;if(!t)return;
   const[mn,mx]=varK==='ias'?[1,5]:range();
   const segF=[],wallF=[];
+  // Recorrido a comparar, con la misma escala que el principal.
+  map.getSource('cmp').setData({type:'FeatureCollection',features:cmpT?cmpT.segs.map(c=>({type:'Feature',properties:{color:colorFor(varK,sv(c,varK),mn,mx)},geometry:{type:'LineString',coordinates:[c.a.ll,c.b.ll]}})):[]});
   const mm=matchOn&&mmCache.get(mmKey(t));
   const hOf=x=>12+(mx>mn?(x-mn)/(mx-mn):.5)*230;
   const kern=soft?kernel(t):null;
@@ -598,9 +643,12 @@ function paintMap(){
   map.getSource('walls').setData({type:'FeatureCollection',features:wallF});
   const ll=q=>(mm&&mm.snap[q.t])||q.ll;
   map.getSource('ends').setData({type:'FeatureCollection',features:[{c:'#4ade80',p:t.pts[0]},{c:'#22d3ee',p:t.pts[t.pts.length-1]}].map(e=>({type:'Feature',properties:{c:e.c},geometry:{type:'Point',coordinates:ll(e.p)}}))});
-  map.setLayoutProperty('walls','visibility',is3D&&!rawOn?'visible':'none');
-  ['casing','line'].forEach(id=>map.setLayoutProperty(id,'visibility',rawOn?'none':'visible'));
-  ['ptsC','ptsDrop','ptsL'].forEach(id=>map.setLayoutProperty(id,'visibility',rawOn?'visible':'none'));
+  // Un solo modo a la vez: mapa de calor > puntos crudos > tramos.
+  const vis=(ids,on)=>ids.forEach(id=>map.setLayoutProperty(id,'visibility',on?'visible':'none'));
+  const normal=!heatOn&&!rawOn;
+  vis(['casing','line'],normal);vis(['walls'],normal&&is3D);vis(['ptsC','ptsDrop','ptsL'],rawOn&&!heatOn);
+  vis(['ends'],!heatOn);vis(['cmpCasing','cmpLine'],!heatOn&&!!cmpT);vis(['heat'],heatOn);
+  if(heatOn)paintHeat();
   if(rawOn){
     const k=rawK(),[a,b]=rawRange(),d=V[k].d;
     const f=(q,i,drop)=>{const x=drop?val(q.r,k):q.v[k];return{type:'Feature',properties:{i,drop:drop?1:0,color:rawColor(x,a,b),label:x==null?'':fmt(x,d)},geometry:{type:'Point',coordinates:q.ll}}};
@@ -624,7 +672,7 @@ function hoverPt(q,pt,drop){
 function clearMap(){
   cur=null;renderTrips();hover(null);
   if(!mapReady)return;const fc={type:'FeatureCollection',features:[]};
-  ['segs','walls','ends','pts'].forEach(id=>map.getSource(id).setData(fc));
+  ['segs','walls','ends','pts','cmp','heat'].forEach(id=>map.getSource(id).setData(fc));
 }
 function drawMap(fit){if(!mapReady){pending=()=>drawMap(fit);return}paintMap();if(fit)fitTrip()}
 function fitTrip(){const b=new mapboxgl.LngLatBounds();cur.pts.forEach(p=>b.extend(p.ll));map.fitBounds(b,{padding:mapPad(),pitch:is3D?60:0,bearing:is3D?-20:0,duration:900,maxZoom:17})}
@@ -725,6 +773,71 @@ let refitT=null;function refit(){clearTimeout(refitT);refitT=setTimeout(()=>{if(
 // Al elegir algo que se ve en el mapa con el panel completo, baja a media altura para mostrarlo.
 const showMap=()=>{if(isMobile()&&snap==='full'){setSheet('half');refit()}};
 
+// ---------- Mapa de calor ----------
+let heatInfo=null;
+function paintHeat(){
+  const k=rawK(),list=shown(),C=new Map();
+  const lat0=list.length&&list[0].pts.length?list[0].pts[0].ll[1]:19.4;
+  const dLat=HEAT_M/110540,dLon=HEAT_M/(111320*Math.cos(lat0*Math.PI/180));
+  list.forEach((t,ti)=>t.pts.forEach(q=>{const x=q.v[k];if(x==null)return;
+    const i=Math.floor(q.ll[1]/dLat),j=Math.floor(q.ll[0]/dLon),key=i+':'+j;
+    let c=C.get(key);if(!c)C.set(key,c={i,j,s:0,n:0,tr:new Set()});c.s+=x;c.n++;c.tr.add(ti)}));
+  const cells=[...C.values()].map(c=>(c.m=c.s/c.n,c));
+  const ms=cells.map(c=>c.m),mn=ms.length?Math.min(...ms):0,mx=ms.length?Math.max(...ms):1;
+  const col=m=>NORM.includes(k)?catC(levelOf(k,m)):rawColor(m,mn,mx);
+  map.getSource('heat').setData({type:'FeatureCollection',features:cells.map(c=>{const y0=c.i*dLat,x0=c.j*dLon;
+    return{type:'Feature',properties:{m:c.m,n:c.n,tr:c.tr.size,color:col(c.m)},geometry:{type:'Polygon',coordinates:[[[x0,y0],[x0+dLon,y0],[x0+dLon,y0+dLat],[x0,y0+dLat],[x0,y0]]]}}})});
+  heatInfo={mn,mx,trips:new Set(cells.flatMap(c=>[...c.tr])).size,cells,dLat,dLon};
+}
+function hoverHeat(f,pt){
+  const v=V[rawK()],tip=$('tip');marker.remove();
+  tip.innerHTML=`<b>${v.n}: ${fmt(f.m,v.d)} ${v.u}</b><br>promedio de ${f.n} lectura${f.n>1?'s':''} en ${f.tr} recorrido${f.tr>1?'s':''}<br><small>CELDA DE ${HEAT_M} M</small>`;
+  tip.style.display='block';tip.style.left=Math.max(8,Math.min(pt.x+14,map.getContainer().clientWidth-250))+'px';tip.style.top=Math.max(8,pt.y-90)+'px';
+}
+function fitHeat(){if(!heatInfo||!heatInfo.cells.length)return;const b=new mapboxgl.LngLatBounds();heatInfo.cells.forEach(c=>{b.extend([c.j*heatInfo.dLon,c.i*heatInfo.dLat]);b.extend([(c.j+1)*heatInfo.dLon,(c.i+1)*heatInfo.dLat])});map.fitBounds(b,{padding:mapPad(),pitch:0,bearing:0,duration:900,maxZoom:16})}
+
+// ---------- Resumen compartible (imagen) ----------
+const LOGO_SVG=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 294 100"><mask id="M" maskUnits="userSpaceOnUse"><rect width="100" height="93" fill="#fff"/><path d="M-2 9.2 C 36 9.2, 64 84, 102 84" fill="none" stroke="#000" stroke-width="9.5"/></mask><rect width="100" height="93" fill="#fff" mask="url(#M)"/><text x="103.5" y="95" fill="#fff" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="40.3">smability</text></svg>`;
+function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+async function shareImg(){
+  if(!cur)return;const t=cur,W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;const c=cv.getContext('2d');
+  try{await document.fonts.ready}catch(e){}
+  const F=(w,px,fam)=>`${w} ${px}px ${fam==='m'?"'JetBrains Mono',monospace":"Inter,system-ui,sans-serif"}`;
+  // Fondo del flyer de Smability
+  const g=c.createRadialGradient(W*.8,H*.1,0,W*.8,H*.1,H*1.1);g.addColorStop(0,'#123a6b');g.addColorStop(.55,'#0a1a33');g.addColorStop(1,'#060f1f');c.fillStyle=g;c.fillRect(0,0,W,H);
+  const logo=new Image();logo.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(LOGO_SVG);
+  await new Promise(r=>{logo.onload=r;logo.onerror=r});try{c.drawImage(logo,64,58,176,60)}catch(e){}
+  c.textAlign='right';c.fillStyle='#22d3ee';c.font=F(600,22,'m');c.fillText('SMAA · RECORRIDO',W-64,96);
+  c.textAlign='left';c.fillStyle='#f1f5f9';c.font=F(800,60);c.fillText(dayLbl(t.pts[0].t).replace(/^./,m=>m.toUpperCase()),64,200);
+  c.fillStyle='#b4c0d3';c.font=F(500,30);c.fillText(`${hm(t.pts[0].t)} – ${hm(t.pts[t.pts.length-1].t)} · ${$('dev').value} · UTC-6`,64,246);
+  // Ruta: proyección equirrectangular ajustada al recuadro, coloreada por IAS de cada tramo
+  const bx={x:64,y:290,w:W-128,h:520};c.fillStyle='rgba(8,14,27,.55)';rr(c,bx.x,bx.y,bx.w,bx.h,24);c.fill();
+  const lat0=t.pts[0].ll[1]*Math.PI/180,P=t.pts.map(q=>[q.ll[0]*Math.cos(lat0),q.ll[1]]);
+  const xs=P.map(p=>p[0]),ys=P.map(p=>p[1]),x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  const sc=Math.min((bx.w-120)/Math.max(1e-9,x1-x0),(bx.h-120)/Math.max(1e-9,y1-y0)),ox=bx.x+bx.w/2-(x0+x1)/2*sc,oy=bx.y+bx.h/2+(y0+y1)/2*sc;
+  const pr=q=>[q.ll[0]*Math.cos(lat0)*sc+ox,oy-q.ll[1]*sc];
+  c.lineCap='round';c.lineJoin='round';
+  t.segs.forEach(s=>{const[a,b]=[pr(s.a),pr(s.b)];c.strokeStyle='rgba(0,0,0,.55)';c.lineWidth=18;c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke()});
+  t.segs.forEach(s=>{const[a,b]=[pr(s.a),pr(s.b)];c.strokeStyle=catC(s.v.ias);c.lineWidth=10;c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke()});
+  [[t.pts[0],'#4ade80'],[t.pts[t.pts.length-1],'#22d3ee']].forEach(([q,col])=>{const[x,y]=pr(q);c.fillStyle=col;c.strokeStyle='#fff';c.lineWidth=5;c.beginPath();c.arc(x,y,14,0,7);c.fill();c.stroke()});
+  // Cifras
+  const stats=[[fmt(t.dist/1000,2),'km','DISTANCIA'],[`${Math.floor(t.dur/60)}:${String(Math.round(t.dur%60)).padStart(2,'0')}`,'min','DURACIÓN'],[fmt(t.mov?t.dist/t.mov*3.6:0,1),'km/h','VELOCIDAD']];
+  stats.forEach(([v,u,l],i)=>{const x=64+i*330;c.fillStyle='#f1f5f9';c.font=F(800,76);c.fillText(v,x,912);const w=c.measureText(v).width;c.fillStyle='#7d8ba1';c.font=F(500,28);c.fillText(u,x+w+8,912);c.font=F(600,20,'m');c.fillText(l,x,948)});
+  // Tarjeta IAS
+  const lv=t.ias.level;c.fillStyle=lv?catC(lv):'#334155';rr(c,64,986,W-128,128,22);c.fill();
+  c.fillStyle=darkTxt(lv)||!lv?'#fff':'#06101f';c.font=F(700,20,'m');c.fillText('ÍNDICE AIRE Y SALUD DEL RECORRIDO',96,1030);
+  c.font=F(800,48);c.fillText(lv?catN(lv):'Sin datos',96,1088);
+  if(lv&&t.ias.responsible){const k=t.ias.responsible;c.textAlign='right';c.font=F(600,28);c.fillText(`Domina ${V[k].n} · ${fmt(t.avg[k],V[k].d)} ${V[k].u}`,W-96,1088);c.textAlign='left'}
+  // Promedios
+  const av=['pm25','pm10','o3','no2','co','temperature','humidity'].filter(k=>t.avg[k]!=null).slice(0,5);
+  av.forEach((k,i)=>{const x=64+i*(W-128)/av.length,v=V[k];c.fillStyle='#7d8ba1';c.font=F(600,18,'m');c.fillText(v.n.toUpperCase(),x,1166);c.fillStyle='#f1f5f9';c.font=F(700,40);c.fillText(fmt(t.avg[k],v.d),x,1214);const w=c.measureText(fmt(t.avg[k],v.d)).width;c.fillStyle='#b4c0d3';c.font=F(500,20);c.fillText(v.u,x+w+6,1214)});
+  c.fillStyle='#7d8ba1';c.font=F(500,18,'m');c.fillText('PROMEDIOS DEL RECORRIDO · IAS INDICATIVO, NOM-172-SEMARNAT-2023',64,1296);
+  const blob=await new Promise(r=>cv.toBlob(r,'image/png'));const name=fileBase()+'.png';
+  const file=new File([blob],name,{type:'image/png'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'Recorrido SMAA'});return}catch(e){if(e.name==='AbortError')return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
+}
+
 // ---------- Exportar ----------
 const iso=t=>new Date(t*1000).toISOString().replace('.000Z','Z');
 const local=t=>new Date(t*1000).toLocaleString('sv-SE',{timeZone:TZ}).replace(' ','T')+'-06:00';
@@ -782,11 +895,16 @@ const reset=()=>{lastKey='';cur=null;trips=[];$('day').value='';$('msg').hidden=
   try{localStorage.setItem('smaa.dev',$('dev').value)}catch(e){}
   const u=new URL(location.href);u.searchParams.delete('trip');history.replaceState(null,'',u);load()};
 $('go').addEventListener('click',()=>load());$('hrs').addEventListener('change',reset);$('dev').addEventListener('change',reset);
-$('day').addEventListener('change',()=>{const l=shown();renderTrips();if(l.length&&!l.includes(cur))select(l[0],true)});
+$('day').addEventListener('change',()=>{const l=shown();renderTrips();if(l.length&&!l.includes(cur))select(l[0],true);if(heatOn&&cur){paintMap();legend();fitHeat()}});
 $('xCsv').addEventListener('click',exportCsv);$('xGpx').addEventListener('click',exportGpx);
 $('b3d').addEventListener('click',()=>{is3D=!is3D;$('b3d').classList.toggle('on',is3D);$('b3d').setAttribute('aria-pressed',is3D);$('b3d').textContent=is3D?'3D':'2D';
   if(mapReady)map.setLayoutProperty('walls','visibility',is3D&&!rawOn?'visible':'none');map.easeTo({pitch:is3D?60:0,bearing:is3D?-20:0,duration:700});legend()});
 $('bSoft').addEventListener('click',()=>{soft=!soft;$('bSoft').classList.toggle('on',soft);$('bSoft').setAttribute('aria-pressed',soft);$('bSoft').textContent=soft?'Perfil: suave':'Perfil: bloques';if(cur)paintMap()});
+$('bHeat').addEventListener('click',()=>{heatOn=!heatOn;$('bHeat').classList.toggle('on',heatOn);$('bHeat').setAttribute('aria-pressed',heatOn);hover(null);
+  if(!cur)return;paintMap();legend();if(heatOn)fitHeat();else fitTrip()});
+$('cmp').addEventListener('change',e=>{cmpT=trips.find(t=>String(t.id)===e.target.value)||null;renderCmpTable();renderVar();
+  if(cmpT&&mapReady){const b=new mapboxgl.LngLatBounds();[...cur.pts,...cmpT.pts].forEach(p=>b.extend(p.ll));map.fitBounds(b,{padding:mapPad(),duration:900,maxZoom:17})}});
+$('xImg').addEventListener('click',shareImg);
 $('bRaw').addEventListener('click',()=>{rawOn=!rawOn;$('bRaw').classList.toggle('on',rawOn);$('bRaw').setAttribute('aria-pressed',rawOn);
   if(rawOn&&is3D){is3D=false;$('b3d').classList.remove('on');$('b3d').setAttribute('aria-pressed',false);$('b3d').textContent='2D';if(mapReady)map.easeTo({pitch:0,bearing:0,duration:700})}
   hover(null);if(cur)renderVar()});
