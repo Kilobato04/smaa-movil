@@ -3,92 +3,141 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SMAA Recorridos</title>
+<title>SMAA Recorridos · Smability</title>
 <meta name="claude:search" content="App web tipo apps de corredores para ver recorridos del monitor de aire SMAA en modo móvil sobre un mapa 3D de Mapbox. Muestra distancia, duración, perfil de cada contaminante, promedios por tramo, Índice AIRE Y SALUD del recorrido y el oficial con promedios móviles.">
 <link href="https://api.mapbox.com/mapbox-gl-js/v3.9.4/mapbox-gl.css" rel="stylesheet">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#050a14">
 <style>
-:root{--bg:#0e1013;--panel:#14171b;--card:#1b1f25;--line:#262b33;--ink:#f2f4f6;--mute:#8b94a1;--acc:#ff5a1f}
+/* Estilo oscuro de pantallas de Smability (brand kit v1.2, presentacion/tokens_presentacion.css) */
+:root{
+ --bg:#050a14;--panel:#070d1a;--card:rgba(15,23,42,.62);--card-h:rgba(15,23,42,.88);
+ --line:rgba(148,163,184,.16);--line-acc:rgba(34,211,238,.42);
+ --ink:#f1f5f9;--ink2:#b4c0d3;--mute:#7d8ba1;
+ --acc:#22d3ee;--acc-soft:rgba(34,211,238,.12);--aire:#60a5fa;--vida:#4ade80;--sal:#fbbf24;--alert:#fb7185;
+ --font:'Inter',system-ui,-apple-system,'Segoe UI',Arial,sans-serif;--mono:'JetBrains Mono',ui-monospace,Menlo,monospace;
+ --side:420px
+}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Inter,system-ui,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
-.app{display:grid;grid-template-columns:420px 1fr;height:100vh}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--font);overflow:hidden;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+.app{display:grid;grid-template-columns:var(--side) 1fr;height:100vh;height:100dvh}
 aside{background:var(--panel);overflow-y:auto;border-right:1px solid var(--line);scrollbar-width:thin;scrollbar-color:var(--line) transparent}
-.pad{padding:0 20px}
-main{position:relative}
+.pad{padding:0 20px 8px}
+main{position:relative;background:var(--bg)}
 #map{position:absolute;inset:0}
-.num,h1{font-family:"Barlow Condensed",Inter,sans-serif;font-weight:700}
-header{position:sticky;top:0;z-index:3;background:var(--panel);padding:16px 20px 12px;border-bottom:1px solid var(--line)}
-.top{display:flex;align-items:center;justify-content:space-between;gap:8px}
-h1{font-size:26px;line-height:1;margin:0;letter-spacing:.3px}
-h1 span{color:var(--acc)}
-.live{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute)}
-.dot{width:8px;height:8px;border-radius:50%;background:#555}
-.dot.on{background:#2fd36b;animation:pulse 2s infinite}
-@keyframes pulse{50%{opacity:.35}}
-.ctrl{display:grid;grid-template-columns:1fr 96px 44px;gap:8px;margin-top:12px}
-input,select,button{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;height:44px;padding:0 12px}
-button{cursor:pointer}
+.num{font-family:var(--font);font-weight:800;letter-spacing:-.02em}
+.kick,h2{font:600 11px/1.2 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--acc)}
+header{position:sticky;top:0;z-index:3;background:rgba(7,13,26,.96);backdrop-filter:blur(10px);padding:14px 20px 12px;border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{display:flex;align-items:center;gap:10px}
+.brand svg{height:26px;width:auto;flex:none}
+.brand .kick{color:var(--aire);border-left:1px solid var(--line);padding-left:10px;line-height:1.35}
+.live{display:inline-flex;align-items:center;gap:7px;font:700 10.5px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute);white-space:nowrap}
+.live::before{content:"";width:9px;height:9px;border-radius:50%;background:currentColor;flex:none}
+.live.on{color:var(--vida)}.live.on::before{animation:livep 1.6s infinite}
+.live.old{color:var(--sal)}.live.err{color:var(--alert)}
+@keyframes livep{0%{box-shadow:0 0 0 0 rgba(74,222,128,.7)}100%{box-shadow:0 0 0 10px rgba(74,222,128,0)}}
+.ctrl{display:grid;grid-template-columns:1fr 112px 44px;gap:8px;margin-top:12px}
+.ctrl label{display:flex;flex-direction:column;gap:4px;font:600 9.5px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+.ctrl button{align-self:end}
+input,select,button{font:500 16px/1.2 var(--font);letter-spacing:0;text-transform:none;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;height:44px;padding:0 12px}
+select{appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,var(--ink2) 50%),linear-gradient(135deg,var(--ink2) 50%,transparent 50%);background-position:calc(100% - 16px) 19px,calc(100% - 11px) 19px;background-size:5px 5px;background-repeat:no-repeat;padding-right:28px}
+select option{background:#0b1324;color:var(--ink)}
+button{cursor:pointer;transition:background .15s,border-color .15s}
+button:hover{background:var(--card-h)}
 button:focus-visible,input:focus-visible,select:focus-visible,tr:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
-h2{font-size:13px;color:var(--mute);font-weight:600;margin:22px 0 10px}
+h2{margin:24px 0 10px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:24px 0 10px}
+.row h2{margin:0}
+.row select{height:36px;font-size:14px;max-width:62%}
 .trips{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px;scrollbar-width:none}
-.trip{flex:none;scroll-snap-align:start;text-align:left;height:auto;padding:9px 12px;min-width:132px;line-height:1.3}
-.trip b{display:block;font-size:14px;font-weight:600}.trip small{color:var(--mute);font-size:13px}
-.trip.on{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:4px}
-.stat .num{font-size:34px;line-height:1}
-.num small{font-size:15px;color:var(--mute);font-family:Inter;font-weight:500;margin-left:3px}
-.lbl{font-size:12.5px;color:var(--mute)}
-.when{font-size:13px;color:var(--mute);margin-top:18px}
+.trip{flex:none;scroll-snap-align:start;text-align:left;height:auto;padding:9px 12px;min-width:138px;line-height:1.3}
+.trip b{display:block;font-size:14px;font-weight:600}.trip small{color:var(--mute);font-size:12.5px}
+.trip.on{border-color:var(--line-acc);background:var(--acc-soft);box-shadow:inset 0 0 0 1px var(--line-acc)}
+.empty{color:var(--mute);font-size:13px;padding:8px 0}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:6px}
+.stat .num{font-size:32px;line-height:1}
+.num small{font-size:13px;color:var(--mute);font-family:var(--font);font-weight:500;margin-left:3px;letter-spacing:0}
+.lbl{font:600 9.5px/1.3 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin-top:6px}
+.when{font-size:13px;color:var(--ink2);margin-top:16px}
 .ias2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.iasc{border-radius:14px;padding:14px;color:#111;min-height:124px;display:flex;flex-direction:column;justify-content:space-between}
-.iasc .k{font-size:12.5px;font-weight:600;opacity:.75}
-.iasc .c{font-family:"Barlow Condensed";font-weight:700;font-size:30px;line-height:1;margin:6px 0}
-.iasc .by{font-size:13px;font-weight:500}
+.iasc{border-radius:14px;padding:14px;color:#06101f;min-height:124px;display:flex;flex-direction:column;justify-content:space-between}
+.iasc .k{font:700 9.5px/1.2 var(--mono);letter-spacing:.14em;text-transform:uppercase;opacity:.8}
+.iasc .c{font-weight:800;font-size:26px;line-height:1.05;margin:6px 0;letter-spacing:-.02em}
+.iasc .by{font-size:12.5px;font-weight:500}
 .iasc.dark{color:#fff}
-.iasc.none{background:var(--card);color:var(--mute)}
-.advice{font-size:13.5px;margin-top:10px;padding:10px 12px;background:var(--card);border-radius:10px}
+.iasc.none{background:var(--card);color:var(--mute);border:1px solid var(--line)}
+.advice{font-size:13.5px;margin-top:10px;padding:10px 12px;background:var(--acc-soft);border-radius:10px;color:var(--ink)}
 .exp{display:flex;height:10px;border-radius:5px;overflow:hidden;background:var(--card)}
 .exp i{display:block;height:100%}
-.expl{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;color:var(--mute);margin-top:6px}
+.expl{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;color:var(--ink2);margin-top:6px}
 .expl b{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px}
+.tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
 table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 th:first-child,td:first-child{text-align:left}
-th{color:var(--mute);font-weight:500;font-size:12.5px}
+th{color:var(--mute);font:600 9.5px/1.2 var(--mono);letter-spacing:.12em;text-transform:uppercase}
+td{font-variant-numeric:tabular-nums}
 #vars tbody tr[data-k]{cursor:pointer}
 #vars tbody tr[data-k]:hover{background:var(--card)}
-#vars tbody tr.on{background:var(--card);box-shadow:inset 3px 0 0 var(--acc)}
+#vars tbody tr.on{background:var(--acc-soft);box-shadow:inset 3px 0 0 var(--acc)}
 #vars td small{color:var(--mute)}
 .pill{display:inline-block;width:16px;height:16px;border-radius:4px;vertical-align:middle}
-.sep td{color:var(--mute);font-size:12px;padding-top:14px}
-.prof{background:var(--card);border-radius:12px;padding-top:6px}
-#prof{width:100%;height:140px;display:block;touch-action:none}
-details{margin:18px 0 0;border-top:1px solid var(--line);padding-top:12px}
+.sep td{color:var(--mute);font:600 9.5px/1.2 var(--mono);letter-spacing:.12em;text-transform:uppercase;padding-top:16px}
+.prof{background:var(--card);border:1px solid var(--line);border-radius:12px;padding-top:6px}
+#prof{width:100%;height:140px;display:block;touch-action:pan-y}
+.exportb{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.exportb button{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;height:auto;padding:10px 12px;text-align:left;line-height:1.3}
+.exportb b{font-size:14px}.exportb small{color:var(--mute);font-size:12px}
+details{margin:20px 0 0;border-top:1px solid var(--line);padding-top:12px}
 summary{cursor:pointer;font-weight:600;font-size:14px}
-.scroll{overflow:auto;max-height:320px;margin-top:8px}
+.scroll{overflow:auto;max-height:320px;margin-top:8px;-webkit-overflow-scrolling:touch}
 #seg th{position:sticky;top:0;background:var(--panel)}
 #seg td,#seg th{font-size:12.5px;padding:5px}
-.note{font-size:12.5px;color:var(--mute);margin:16px 0 28px;line-height:1.5}
-.fab{position:absolute;z-index:2;display:flex;gap:8px;top:12px;left:12px;flex-wrap:wrap}
-.fab button{background:rgba(20,23,27,.92);backdrop-filter:blur(6px);font-size:14px;height:40px}
-.fab button.on{border-color:var(--acc);color:#fff;background:rgba(255,90,31,.25)}
-.legend{position:absolute;z-index:2;left:12px;bottom:28px;background:rgba(20,23,27,.92);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12px;width:230px}
+.note{font-size:12.5px;color:var(--mute);margin:16px 0 20px;line-height:1.55}
+.note b{color:var(--ink2)}
+footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 20px 24px;border-top:1px solid var(--line);font:600 9.5px/1.3 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--mute)}
+footer svg{height:18px;width:auto;opacity:.8}
+.fab{position:absolute;z-index:2;display:flex;gap:8px;top:12px;left:12px;right:60px;flex-wrap:wrap}
+.fab button{background:rgba(8,14,27,.85);backdrop-filter:blur(10px);font-size:13.5px;height:38px;padding:0 12px;white-space:nowrap}
+.fab button.on{border-color:var(--line-acc);color:#fff;background:rgba(34,211,238,.18)}
+.legend{position:absolute;z-index:2;left:12px;bottom:28px;background:rgba(8,14,27,.85);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12px;width:230px;color:var(--ink2)}
+.legend b{color:var(--ink)}
 .legend .sw{display:flex;gap:2px;margin-top:6px}.legend .sw i{flex:1;height:8px;border-radius:2px}
 .legend .ends{display:flex;justify-content:space-between;color:var(--mute);margin-top:3px}
-.tip{position:absolute;z-index:3;pointer-events:none;background:#fff;color:#111;border-radius:10px;padding:8px 10px;font-size:13px;display:none;min-width:170px;box-shadow:0 6px 20px rgba(0,0,0,.4);line-height:1.45}
+.tip{position:absolute;z-index:3;pointer-events:none;background:rgba(8,14,27,.95);color:var(--ink);border:1px solid var(--line-acc);border-radius:12px;padding:9px 11px;font-size:13px;display:none;min-width:180px;max-width:240px;box-shadow:0 10px 30px rgba(0,0,0,.5);line-height:1.45}
+.tip small{color:var(--mute);font:600 9.5px var(--mono);letter-spacing:.1em}
 .tip i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}
-.msg{position:absolute;z-index:4;inset:0;display:grid;place-items:center;background:rgba(14,16,19,.75);font-size:16px;text-align:center;padding:20px}
+.msg{position:absolute;z-index:4;inset:0;display:grid;place-items:center;background:rgba(5,10,20,.8);font-size:16px;text-align:center;padding:20px;color:var(--ink2)}
 .msg[hidden]{display:none}
-@media(prefers-reduced-motion:reduce){.dot.on{animation:none}}
+.mapboxgl-ctrl-group{background:rgba(8,14,27,.85)!important;border:1px solid var(--line)}
+.mapboxgl-ctrl-group button+button{border-top:1px solid var(--line)!important}
+.mapboxgl-ctrl-group button .mapboxgl-ctrl-icon{filter:invert(1)}
+@media(prefers-reduced-motion:reduce){.live.on::before{animation:none}}
+@media(max-width:1100px){:root{--side:380px}}
 @media(max-width:860px){
- body{overflow:auto}
- .app{grid-template-columns:1fr;height:auto}
- main{grid-row:1;height:55vh;position:sticky;top:0;z-index:1}
- aside{grid-row:2;border-right:0;overflow:visible;position:relative;z-index:2;border-radius:18px 18px 0 0;margin-top:-16px}
- header{position:relative;border-radius:18px 18px 0 0}
- .legend{bottom:12px;width:190px}
- .fab{top:auto;bottom:12px;left:auto;right:12px;flex-direction:column;align-items:flex-end}
+ body{overflow:auto;overflow-x:hidden}
+ .app{grid-template-columns:1fr;height:auto;min-height:100dvh}
+ main{grid-row:1;height:52vh;height:52svh;position:sticky;top:0;z-index:1}
+ aside{grid-row:2;border-right:0;overflow:visible;position:relative;z-index:2;border-radius:18px 18px 0 0;margin-top:-16px;box-shadow:0 -8px 24px rgba(0,0,0,.45)}
+ header{position:relative;border-radius:18px 18px 0 0;padding-top:10px}
+ header::before{content:"";display:block;width:40px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 10px}
+ .pad{padding:0 16px 8px}
+ .fab{top:auto;bottom:10px;left:10px;right:10px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+ .fab::-webkit-scrollbar{display:none}
+ .fab button{height:36px;font-size:13px;padding:0 11px;flex:none}
+ .legend{top:10px;bottom:auto;left:10px;width:180px;padding:8px 10px;font-size:11px}
+ .tip{font-size:12px;min-width:160px}
+}
+@media(max-width:420px){
+ .ctrl{grid-template-columns:1fr 96px 44px}
+ .stat .num{font-size:26px}
+ .iasc{min-height:110px;padding:12px}.iasc .c{font-size:22px}
+ th,td{padding:7px 4px;font-size:13px}
+ th{letter-spacing:.06em}
+ .legend{width:160px}
+ .brand .kick{font-size:10px}
 }
 </style>
 </head>
@@ -96,15 +145,15 @@ summary{cursor:pointer;font-weight:600;font-size:14px}
 <div class="app">
 <aside>
   <header>
-    <div class="top"><h1>SMAA <span>Recorridos</span></h1><div class="live"><span class="dot" id="dot"></span><span id="liveTxt">Conectando…</span></div></div>
+    <div class="top"><div class="brand"><svg viewBox="0 0 294 100" role="img" aria-label="smability"><mask id="lgM" maskUnits="userSpaceOnUse"><rect width="100" height="93" fill="#fff"/><path d="M-2 9.2 C 36 9.2, 64 84, 102 84" fill="none" stroke="#000" stroke-width="9.5"/></mask><rect width="100" height="93" fill="#fff" mask="url(#lgM)"/><text x="103.5" y="95" fill="#fff" font-family="Arial, 'Liberation Sans', Helvetica, sans-serif" font-weight="700" font-size="40.3">smability</text></svg><span class="kick">SMAA<br>Recorridos</span></div><span class="live" id="live">Conectando</span></div>
     <div class="ctrl">
-      <input id="dev" value="SMAA_017" aria-label="ID del dispositivo">
-      <select id="hrs" aria-label="Ventana de tiempo"><option value="24">24 h</option><option value="48" selected>48 h</option><option value="72">72 h</option><option value="168">7 días</option></select>
+      <label>Dispositivo<select id="dev"><option value="SMAA_017">SMAA_017</option></select></label>
+      <label>Periodo<select id="hrs"><option value="24">24 h</option><option value="48" selected>48 h</option><option value="168">7 días</option><option value="336">14 días</option><option value="720">30 días</option></select></label>
       <button id="go" aria-label="Actualizar" title="Actualizar">↻</button>
     </div>
   </header>
   <div class="pad">
-    <h2>Recorridos</h2>
+    <div class="row"><h2>Recorridos</h2><select id="day" aria-label="Fecha de los recorridos"><option value="">Todas las fechas</option></select></div>
     <div class="trips" id="trips"></div>
 
     <div class="when" id="when">—</div>
@@ -125,18 +174,25 @@ summary{cursor:pointer;font-weight:600;font-size:14px}
     <div class="expl" id="expl"></div>
 
     <h2>Contaminantes y variables · toca una para verla en el mapa</h2>
-    <table id="vars"></table>
+    <div class="tw"><table id="vars"></table></div>
 
     <h2 id="profT">Perfil</h2>
     <div class="prof"><svg id="prof" role="img" aria-label="Perfil de la variable a lo largo del recorrido"></svg></div>
+
+    <h2>Exportar recorrido</h2>
+    <div class="exportb">
+      <button id="xCsv"><b>CSV</b><small>Tramos con promedios e IAS</small></button>
+      <button id="xGpx"><b>GPX</b><small>Ruta con valores por punto</small></button>
+    </div>
 
     <details>
       <summary>Promedios entre puntos (tramos)</summary>
       <div class="scroll"><table id="seg"></table></div>
     </details>
 
-    <p class="note"><b>Cómo se calcula.</b> <b>IAS del recorrido:</b> se promedian los valores entre cada par de puntos (tramos) y se aplican los intervalos de la NOM‑172‑SEMARNAT‑2023 al promedio del recorrido. El mapa colorea cada tramo con su propio IAS. Es un indicador de exposición en movimiento. <b>IAS oficial:</b> usa todo el historial del equipo, tanto fijo como móvil, con los promedios móviles de la norma: 1 h para O₃ y NO₂, 8 h para CO y 12 h ponderado para PM. En ambos casos, el IAS definitivo es el del contaminante con la peor categoría. <b>Promedio 5 min:</b> suaviza cada punto con el promedio de los 5 minutos anteriores. H₂S, NH₃ y CH₄ no están en la norma y se reportan solo como concentración. Un gas en 0 se toma como sin lectura. Unidades: O₃, NO₂, CO y H₂S en ppb; NH₃ en ppm; CH₄ en %. Un recorrido se corta tras 10 min sin datos en modo móvil.</p>
+    <p class="note"><b>Cómo se calcula.</b> <b>IAS del recorrido:</b> se promedian los valores entre cada par de puntos (tramos) y se aplican los intervalos de la NOM‑172‑SEMARNAT‑2023 al promedio del recorrido. El mapa colorea cada tramo con su propio IAS. Es un indicador de exposición en movimiento. <b>IAS oficial:</b> usa todo el historial del equipo, tanto fijo como móvil, con los promedios móviles de la norma: 1 h para O₃ y NO₂, 8 h para CO y 12 h ponderado para PM. En ambos casos, el IAS definitivo es el del contaminante con la peor categoría. <b>Promedio 5 min:</b> suaviza cada punto con el promedio de los 5 minutos anteriores. H₂S, NH₃ y CH₄ no están en la norma y se reportan solo como concentración. Un gas en 0 se toma como sin lectura. Unidades: O₃, NO₂, CO y H₂S en ppb; NH₃ en ppm; CH₄ en %. Un recorrido se corta tras 10 min sin datos en modo móvil. Horas en UTC-6.</p>
   </div>
+  <footer><svg viewBox="0 0 294 100" role="img" aria-label="smability"><mask id="lgF" maskUnits="userSpaceOnUse"><rect width="100" height="93" fill="#fff"/><path d="M-2 9.2 C 36 9.2, 64 84, 102 84" fill="none" stroke="#000" stroke-width="9.5"/></mask><rect width="100" height="93" fill="#fff" mask="url(#lgF)"/><text x="103.5" y="95" fill="#fff" font-family="Arial, 'Liberation Sans', Helvetica, sans-serif" font-weight="700" font-size="40.3">smability</text></svg><span>Monitoreo de aire SMAA</span></footer>
 </aside>
 <main>
   <div id="map"></div>
@@ -181,8 +237,12 @@ const VARS=[
 ];
 const V=Object.fromEntries(VARS.map(v=>[v.k,v]));
 V.ias={k:'ias',n:'IAS',u:'',d:0};
-const CATS=S.CATEGORIES;
-const RAMP=['#3b6fd8','#2f9fd0','#2fc0b0','#8fdc8a','#e8e46a','#f5bd4a','#f08a32','#e05a24','#c8322a'];
+// Colores del Índice AIRE Y SALUD como los usa Smability en sus tarjetas en vivo (brand kit, palette.json).
+const IAS_BRAND=['#22c55e','#eab308','#f97316','#ef4444','#a855f7'];
+const CATS=S.CATEGORIES.map((c,i)=>Object.assign({},c,{color:IAS_BRAND[i]||c.color}));
+// Rampa para variables sin IAS: de los azules de la marca al cian, verde, ámbar y rosa de alerta.
+const RAMP=['#1e3a8a','#2046f2','#60a5fa','#22d3ee','#4ade80','#a3e635','#fbbf24','#f97316','#fb7185'];
+const NONE='#334155';
 
 const $=i=>document.getElementById(i);
 const fmt=(v,d=0)=>v==null||!isFinite(v)?'—':Number(v).toLocaleString('es-MX',{minimumFractionDigits:d,maximumFractionDigits:d});
@@ -195,7 +255,7 @@ const num=v=>typeof v==='number'&&isFinite(v);
 const val=(r,k)=>{const v=r[k];return !num(v)||(GAS.includes(k)&&v===0)?null:v};
 const levelOf=(k,v)=>{if(v==null)return null;const r=S.iasFor(k,S.toNomUnit(k,v));return r?r.level:null};
 const defOf=o=>{const n={};NORM.forEach(k=>n[k]=o[k]==null?null:S.toNomUnit(k,o[k]));return S.iasDefinitive(n)};
-const catC=l=>l?CATS[l-1].color:'#555';
+const catC=l=>l?CATS[l-1].color:NONE;
 const catN=l=>l?CATS[l-1].label:'—';
 const darkTxt=l=>l===4||l===5;
 function hav(a,b){const R=6371000,r=Math.PI/180,dLa=(b[1]-a[1])*r,dLo=(b[0]-a[0])*r;const s=Math.sin(dLa/2)**2+Math.cos(a[1]*r)*Math.cos(b[1]*r)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.sqrt(s))}
@@ -205,24 +265,42 @@ let all=[],trips=[],cur=null,varK='pm25',is3D=true,smooth=false,soft=true,play=n
 const mmCache=new Map();
 
 // ---------- Datos ----------
+let seq=0;
 async function load(){
-  const dev=$('dev').value.trim()||'SMAA_017',h=+$('hrs').value;
-  setLive('Actualizando…',false);
+  const dev=$('dev').value||'SMAA_017',h=+$('hrs').value,my=++seq;
   try{
     // 12 h extra para los promedios móviles del IAS oficial
     const r=await fetch(`${API}?action=history&deviceID=${encodeURIComponent(dev)}&hours=${h+12}&limit=20000`);
     if(!r.ok)throw new Error('HTTP '+r.status);
     const j=await r.json();
+    if(my!==seq)return; // llegó una respuesta vieja (se cambió de dispositivo o periodo)
     build(j.data||[],h);
-    setLive('En vivo · '+new Date().toLocaleTimeString('es-MX',{hour:'2-digit',minute:'2-digit'}),true);
+    const last=all.length?all[all.length-1].timestamp:null,age=last?Date.now()/1000-last:Infinity;
+    if(age<15*60)setLive('En vivo','on');
+    else setLive(last?'Último dato hace '+ago(age):'Sin datos','old');
     $('msg').hidden=trips.length>0;
-    if(!trips.length)$('msg').textContent='No hay recorridos en modo móvil con GPS en esta ventana de tiempo.';
+    if(!trips.length){$('msg').textContent=`${dev} no tiene recorridos en modo móvil con GPS en este periodo.`;clearMap()}
   }catch(e){
-    setLive('Sin conexión',false);
+    if(my!==seq)return;
+    setLive('Sin conexión','err');
     if(!trips.length){$('msg').hidden=false;$('msg').textContent='No se pudieron leer los datos del dispositivo ('+e.message+').'}
   }
 }
-function setLive(t,on){$('liveTxt').textContent=t;$('dot').classList.toggle('on',on)}
+const ago=s=>s<3600?Math.round(s/60)+' min':s<172800?Math.round(s/3600)+' h':Math.round(s/86400)+' d';
+function setLive(t,cls){const e=$('live');e.textContent=t;e.className='live'+(cls?' '+cls:'')}
+// Lista de equipos desde la API (action=devices); el elegido se recuerda y va en la URL (?device=).
+async function loadDevices(){
+  try{
+    const r=await fetch(`${API}?action=devices`),j=await r.json();
+    const d=(j.devices||[]).filter(x=>x&&x.deviceID).sort((a,b)=>a.deviceID.localeCompare(b.deviceID,'es',{numeric:true}));
+    if(!d.length)return;
+    const cur0=$('dev').value;
+    $('dev').innerHTML=d.map(x=>`<option value="${x.deviceID}">${x.deviceID}${x.online?'':' (sin conexión)'}</option>`).join('');
+    if(!d.some(x=>x.deviceID===cur0))$('dev').insertAdjacentHTML('afterbegin',`<option value="${cur0}">${cur0}</option>`);
+    $('dev').value=cur0;
+  }catch(e){/* se queda la opción actual */}
+}
+function syncUrl(){const u=new URL(location.href);u.searchParams.set('device',$('dev').value);if(cur)u.searchParams.set('trip',cur.id);else u.searchParams.delete('trip');history.replaceState(null,'',u)}
 
 function build(raw,h){
   all=raw.filter(r=>num(r.timestamp)).sort((a,b)=>a.timestamp-b.timestamp);
@@ -233,10 +311,12 @@ function build(raw,h){
   for(const p of pts){if(!t||p.t-t.pts[t.pts.length-1].t>GAP_S){t={pts:[]};out.push(t)}t.pts.push(p)}
   trips=out.filter(t=>t.pts.length>=2&&t.pts[t.pts.length-1].t>=since).map(t=>prep({id:t.pts[0].t,pts:t.pts}))
     .filter(t=>t.segs.length).reverse();
-  const keep=cur&&trips.find(t=>t.id===cur.id);
+  renderDays();
+  const want=+new URLSearchParams(location.search).get('trip');
+  const keep=(cur&&trips.find(t=>t.id===cur.id))||(!lastKey&&want&&trips.find(t=>t.id===want));
   const key=trips.map(t=>t.id+':'+t.pts.length).join('|');
   renderTrips();
-  if(key!==lastKey){lastKey=key;select(keep||trips[0],!keep)}
+  if(key!==lastKey){const first=!lastKey;lastKey=key;select(keep||shown()[0]||trips[0],first||!cur||!keep)}
 }
 // Un tramo es salto si es demasiado largo o implica una velocidad imposible a pie.
 function isJump(a,b){const d=hav(a.ll,b.ll),dt=Math.max(1,b.t-a.t);return d>JUMP_M||(d>JUMP_MIN_M&&d/dt*3.6>JUMP_KMH)}
@@ -299,8 +379,21 @@ function official(t){
 }
 
 // ---------- UI ----------
+// ---------- Fechas ----------
+const dayKey=t=>new Date(t*1000).toLocaleDateString('en-CA',{timeZone:TZ}); // AAAA-MM-DD en UTC-6
+const dayLbl=t=>new Date(t*1000).toLocaleDateString('es-MX',{timeZone:TZ,weekday:'short',day:'numeric',month:'short'});
+const shown=()=>{const d=$('day').value;return d?trips.filter(t=>dayKey(t.pts[0].t)===d):trips};
+function renderDays(){
+  const sel=$('day'),v=sel.value,c={};
+  trips.forEach(t=>{const k=dayKey(t.pts[0].t);(c[k]||(c[k]={n:0,t:t.pts[0].t})).n++});
+  const ks=Object.keys(c).sort().reverse();
+  sel.innerHTML=`<option value="">Todas las fechas (${trips.length})</option>`+ks.map(k=>`<option value="${k}">${dayLbl(c[k].t)} · ${c[k].n} recorrido${c[k].n>1?'s':''}</option>`).join('');
+  sel.value=ks.includes(v)?v:'';
+}
 function renderTrips(){
-  $('trips').innerHTML=trips.map((t,i)=>`<button class="trip${cur&&cur.id===t.id?' on':''}" data-i="${i}"><b>${tfmt(t.pts[0].t)}</b><small>${fmt(t.dist/1000,2)} km · ${Math.round(t.dur/60)} min</small></button>`).join('');
+  const list=shown();
+  if(!list.length){$('trips').innerHTML='<div class="empty">No hay recorridos en esta fecha.</div>';return}
+  $('trips').innerHTML=list.map(t=>[t,trips.indexOf(t)]).map(([t,i])=>`<button class="trip${cur&&cur.id===t.id?' on':''}" data-i="${i}"><b>${tfmt(t.pts[0].t)}</b><small>${fmt(t.dist/1000,2)} km · ${Math.round(t.dur/60)} min</small></button>`).join('');
 }
 function iasCard(el,title,r,conc){
   const l=r.level,k=r.responsible;
@@ -309,7 +402,8 @@ function iasCard(el,title,r,conc){
   el.innerHTML=`<div class="k">${title}</div><div class="c">${l?catN(l):'Sin datos'}</div><div class="by">${l&&k?`Domina ${V[k].n} · ${fmt(conc[k],V[k].d)} ${V[k].u}`:'Sin lecturas suficientes'}</div>`;
 }
 function select(t,fit){
-  if(!t)return;cur=t;stopPlay();renderTrips();
+  if(!t)return;cur=t;stopPlay();renderTrips();syncUrl();
+  const on=$('trips').querySelector('.trip.on');if(on)on.scrollIntoView({block:'nearest',inline:'nearest'});
   const fx=t.dropped||t.cuts?` · ${[t.dropped?`${t.dropped} punto${t.dropped>1?'s':''} fuera de ruta`:'',t.cuts?`${t.cuts} salto${t.cuts>1?'s':''} sin dibujar`:''].filter(Boolean).join(', ')}`:'';
   $('when').textContent=`${tfmt(t.pts[0].t)} – ${hm(t.pts[t.pts.length-1].t)} · ${t.pts.length} puntos GPS · hora UTC-6${fx}`;
   $('sDist').innerHTML=`${fmt(t.dist/1000,2)}<small>km</small>`;
@@ -330,7 +424,7 @@ function renderVars(){
     const a=t.avg[x.k],n=NORM.includes(x.k),oc=t.off.perPollutant[x.k];
     return `<tr data-k="${x.k}" tabindex="0" class="${x.k===varK?'on':''}"><td>${x.n} <small>${x.u}</small></td><td>${fmt(a,x.d)}</td><td>${fmt(t.mx[x.k],x.d)}</td>${n?`<td>${pill(levelOf(x.k,a))}</td><td>${pill(oc&&oc.level)}</td>`:'<td colspan="2"><small>sin IAS</small></td>'}</tr>`;
   };
-  $('vars').innerHTML=`<thead><tr><th>Variable</th><th>Prom.</th><th>Pico</th><th>IAS rec.</th><th>Oficial</th></tr></thead><tbody>
+  $('vars').innerHTML=`<thead><tr><th>Variable</th><th>Prom.</th><th>Pico</th><th title="IAS del recorrido">IAS</th><th title="IAS oficial (norma)">Oficial</th></tr></thead><tbody>
    <tr data-k="ias" tabindex="0" class="${varK==='ias'?'on':''}"><td>IAS definitivo</td><td colspan="2"><small>por tramo</small></td><td>${pill(t.ias.level)}</td><td>${pill(t.off.level)}</td></tr>
    ${VARS.filter(x=>NORM.includes(x.k)).map(row).join('')}
    <tr class="sep"><td colspan="5">Fuera de la norma y variables de soporte</td></tr>
@@ -339,7 +433,7 @@ function renderVars(){
 const sv=(s,k)=>(smooth?s.s:s.v)[k];
 function range(){const a=cur.segs.map(s=>sv(s,varK)).filter(x=>x!=null);return a.length?[Math.min(...a),Math.max(...a)]:[0,1]}
 function colorFor(k,x,mn,mx){
-  if(x==null)return '#555';
+  if(x==null)return NONE;
   if(k==='ias')return catC(x);
   if(NORM.includes(k))return catC(levelOf(k,x));
   const f=mx>mn?(x-mn)/(mx-mn):.5;return RAMP[Math.min(RAMP.length-1,Math.floor(f*RAMP.length))];
@@ -368,7 +462,7 @@ function drawProfile(){
   const svg=$('prof'),W=svg.clientWidth||360,Ht=svg.clientHeight||140,t=cur;if(!t)return;
   const P={l:44,r:12,t:10,b:22};
   const pts=t.segs.map(s=>({x:(s.a.dist+s.b.dist)/2,y:sv(s,varK),s})).filter(p=>p.y!=null);
-  if(pts.length<2){svg.innerHTML=`<text x="50%" y="50%" fill="#8b94a1" font-size="13" text-anchor="middle">Sin lecturas de ${V[varK].n} en este recorrido</text>`;svg.onpointermove=null;return}
+  if(pts.length<2){svg.innerHTML=`<text x="50%" y="50%" fill="#7d8ba1" font-size="13" text-anchor="middle">Sin lecturas de ${V[varK].n} en este recorrido</text>`;svg.onpointermove=null;return}
   const xm=Math.max(1,t.dist);let mn=Math.min(...pts.map(p=>p.y)),mx=Math.max(...pts.map(p=>p.y));
   if(varK==='ias'){mn=1;mx=Math.max(2,mx)}else if(mx===mn){mx+=1;mn=Math.max(0,mn-1)}
   const X=x=>P.l+x/xm*(W-P.l-P.r),Y=y=>Ht-P.b-(y-mn)/(mx-mn)*(Ht-P.t-P.b);
@@ -377,13 +471,13 @@ function drawProfile(){
   const stops=pts.map(p=>`<stop offset="${(p.x/xm*100).toFixed(2)}%" stop-color="${colorFor(varK,p.y,rn,rx)}"/>`).join('');
   const lab=y=>varK==='ias'?catN(y).split(' ')[0]:fmt(y,V[varK].d);
   svg.innerHTML=`<defs><linearGradient id="gr" x1="0" x2="1">${stops}</linearGradient></defs>
-   <line x1="${P.l}" x2="${W-P.r}" y1="${Y(mx)}" y2="${Y(mx)}" stroke="#262b33"/><line x1="${P.l}" x2="${W-P.r}" y1="${Y(mn)}" y2="${Y(mn)}" stroke="#262b33"/>
+   <line x1="${P.l}" x2="${W-P.r}" y1="${Y(mx)}" y2="${Y(mx)}" stroke="rgba(148,163,184,.16)"/><line x1="${P.l}" x2="${W-P.r}" y1="${Y(mn)}" y2="${Y(mn)}" stroke="rgba(148,163,184,.16)"/>
    <path d="${line}L${X(pts[pts.length-1].x)},${Ht-P.b}L${X(pts[0].x)},${Ht-P.b}Z" fill="url(#gr)" opacity=".28"/>
    <path d="${line}" fill="none" stroke="url(#gr)" stroke-width="2.5" stroke-linejoin="round"/>
-   <text x="${P.l-6}" y="${Y(mx)+4}" fill="#8b94a1" font-size="11" text-anchor="end">${lab(mx)}</text>
-   <text x="${P.l-6}" y="${Y(mn)+4}" fill="#8b94a1" font-size="11" text-anchor="end">${lab(mn)}</text>
-   <text x="${P.l}" y="${Ht-6}" fill="#8b94a1" font-size="11">0 km</text>
-   <text x="${W-P.r}" y="${Ht-6}" fill="#8b94a1" font-size="11" text-anchor="end">${fmt(xm/1000,2)} km</text>
+   <text x="${P.l-6}" y="${Y(mx)+4}" fill="#7d8ba1" font-size="11" text-anchor="end">${lab(mx)}</text>
+   <text x="${P.l-6}" y="${Y(mn)+4}" fill="#7d8ba1" font-size="11" text-anchor="end">${lab(mn)}</text>
+   <text x="${P.l}" y="${Ht-6}" fill="#7d8ba1" font-size="11">0 km</text>
+   <text x="${W-P.r}" y="${Ht-6}" fill="#7d8ba1" font-size="11" text-anchor="end">${fmt(xm/1000,2)} km</text>
    <line id="cur" y1="${P.t}" y2="${Ht-P.b}" stroke="#fff" opacity="0"/>`;
   svg.onpointermove=e=>{const r=svg.getBoundingClientRect(),d=(e.clientX-r.left-P.l)/(W-P.l-P.r)*xm;let b=pts[0];for(const p of pts)if(Math.abs(p.x-d)<Math.abs(b.x-d))b=p;hover(b.s)};
   svg.onpointerleave=()=>hover(null);
@@ -395,7 +489,7 @@ if(!TOKEN){$('msg').hidden=false;$('msg').textContent='Falta el token de Mapbox:
 mapboxgl.accessToken=TOKEN;
 const map=new mapboxgl.Map({container:'map',style:'mapbox://styles/mapbox/dark-v11',center:[-99.17,19.41],zoom:14,pitch:60,bearing:-20,antialias:true});
 map.addControl(new mapboxgl.NavigationControl({visualizePitch:true}),'top-right');
-const marker=new mapboxgl.Marker({color:'#ff5a1f'});
+const marker=new mapboxgl.Marker({color:'#22d3ee'});
 let mapReady=false,pending=null;
 map.on('load',()=>{
   map.addSource('dem',{type:'raster-dem',url:'mapbox://mapbox.mapbox-terrain-dem-v1',tileSize:512});
@@ -463,8 +557,13 @@ function paintMap(){
   map.getSource('segs').setData({type:'FeatureCollection',features:segF});
   map.getSource('walls').setData({type:'FeatureCollection',features:wallF});
   const ll=q=>(mm&&mm.snap[q.t])||q.ll;
-  map.getSource('ends').setData({type:'FeatureCollection',features:[{c:'#2fd36b',p:t.pts[0]},{c:'#ff5a1f',p:t.pts[t.pts.length-1]}].map(e=>({type:'Feature',properties:{c:e.c},geometry:{type:'Point',coordinates:ll(e.p)}}))});
+  map.getSource('ends').setData({type:'FeatureCollection',features:[{c:'#4ade80',p:t.pts[0]},{c:'#22d3ee',p:t.pts[t.pts.length-1]}].map(e=>({type:'Feature',properties:{c:e.c},geometry:{type:'Point',coordinates:ll(e.p)}}))});
   map.setLayoutProperty('walls','visibility',is3D?'visible':'none');
+}
+function clearMap(){
+  cur=null;renderTrips();hover(null);
+  if(!mapReady)return;const fc={type:'FeatureCollection',features:[]};
+  ['segs','walls','ends'].forEach(id=>map.getSource(id).setData(fc));
 }
 function drawMap(fit){if(!mapReady){pending=()=>drawMap(fit);return}paintMap();if(fit)fitTrip()}
 function fitTrip(){const b=new mapboxgl.LngLatBounds();cur.pts.forEach(p=>b.extend(p.ll));map.fitBounds(b,{padding:70,pitch:is3D?60:0,bearing:is3D?-20:0,duration:900,maxZoom:17})}
@@ -531,6 +630,43 @@ async function ensureMatch(){
   setMatchBtn(matchOn);paintMap();
 }
 
+// ---------- Exportar ----------
+const iso=t=>new Date(t*1000).toISOString().replace('.000Z','Z');
+const local=t=>new Date(t*1000).toLocaleString('sv-SE',{timeZone:TZ}).replace(' ','T')+'-06:00';
+const fileBase=()=>`${$('dev').value}_${local(cur.pts[0].t).slice(0,16).replace(/[:T]/g,'-')}`;
+function download(name,text,type){
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;
+  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);
+}
+const cell=v=>{if(v==null)return '';const s=String(v);return /[",;\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+const n2=(v,d)=>v==null||!isFinite(v)?'':(+v).toFixed(d);
+// Un renglón por tramo (par de lecturas) con promedios, IAS del tramo y oficial; al final, el promedio del recorrido.
+function exportCsv(){
+  if(!cur)return;const t=cur;
+  const head=['tramo','inicio_utc6','fin_utc6','lat_inicio','lon_inicio','lat_fin','lon_fin','distancia_m','duracion_s',
+    ...VARS.map(v=>`${v.k}_${v.u.replace('µg/m³','ugm3').replace('°C','C').replace('%','pct')}`),'ias_tramo','ias_tramo_contaminante','ias_oficial','ias_oficial_contaminante'];
+  const rows=t.segs.map(s=>[s.i,local(s.a.t),local(s.b.t),n2(s.a.ll[1],6),n2(s.a.ll[0],6),n2(s.b.ll[1],6),n2(s.b.ll[0],6),n2(s.len,1),s.dt,
+    ...VARS.map(v=>n2(s.v[v.k],v.d+1)),catN(s.v.ias).replace('—',''),s.by?V[s.by].n:'',catN(s.off.level).replace('—',''),s.off.responsible?V[s.off.responsible].n:'']);
+  rows.push(['recorrido',local(t.pts[0].t),local(t.pts[t.pts.length-1].t),'','','','',n2(t.dist,1),t.dur,
+    ...VARS.map(v=>n2(t.avg[v.k],v.d+1)),catN(t.ias.level).replace('—',''),t.ias.responsible?V[t.ias.responsible].n:'',catN(t.off.level).replace('—',''),t.off.responsible?V[t.off.responsible].n:'']);
+  download(fileBase()+'_tramos.csv','\ufeff'+[head,...rows].map(r=>r.map(cell).join(',')).join('\r\n'),'text/csv;charset=utf-8');
+}
+// GPX 1.1: un trkseg por fragmento continuo (los saltos de GPS quedan fuera) y los valores de cada lectura en <extensions>.
+function exportGpx(){
+  if(!cur)return;const t=cur,esc=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  const frags=[];t.pts.forEach(q=>(frags[q.frag]||(frags[q.frag]=[])).push(q));
+  const pt=q=>{const ex=VARS.filter(v=>q.v[v.k]!=null).map(v=>`<smaa:${v.k}>${n2(q.v[v.k],v.d+1)}</smaa:${v.k}>`).join('');
+    const I=defOf(q.v);return `<trkpt lat="${n2(q.ll[1],7)}" lon="${n2(q.ll[0],7)}"><time>${iso(q.t)}</time><extensions>${ex}${I.level?`<smaa:ias>${esc(catN(I.level))}</smaa:ias>`:''}</extensions></trkpt>`};
+  const gpx=`<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="SMAA Recorridos · Smability" xmlns="http://www.topografix.com/GPX/1/1" xmlns:smaa="https://smability.io/gpx/smaa/1">
+<metadata><name>${esc($('dev').value)} ${esc(tfmt(t.pts[0].t))}</name><desc>Distancia ${n2(t.dist/1000,2)} km · IAS del recorrido: ${esc(catN(t.ias.level))} · IAS oficial: ${esc(catN(t.off.level))}. Unidades: PM µg/m³; O3, NO2, CO, H2S ppb; NH3 ppm; CH4 %.</desc><time>${iso(t.pts[0].t)}</time></metadata>
+<trk><name>${esc($('dev').value)} ${esc(tfmt(t.pts[0].t))}</name>
+${frags.filter(f=>f&&f.length).map(f=>`<trkseg>\n${f.map(pt).join('\n')}\n</trkseg>`).join('\n')}
+</trk>
+</gpx>`;
+  download(fileBase()+'.gpx',gpx,'application/gpx+xml');
+}
+
 // ---------- Recorrer ----------
 function stopPlay(){if(play){cancelAnimationFrame(play);play=null;$('bPlay').textContent='▶ Recorrer';$('bPlay').classList.remove('on')}}
 function startPlay(){
@@ -547,8 +683,12 @@ const pick=e=>{const tr=e.target.closest('tr[data-k]');if(tr){varK=tr.dataset.k;
 $('vars').addEventListener('click',pick);
 $('vars').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(e)}});
 $('trips').addEventListener('click',e=>{const b=e.target.closest('.trip');if(b)select(trips[+b.dataset.i],true)});
-const reset=()=>{lastKey='';cur=null;load()};
-$('go').addEventListener('click',reset);$('hrs').addEventListener('change',reset);$('dev').addEventListener('change',reset);
+const reset=()=>{lastKey='';cur=null;trips=[];$('day').value='';$('msg').hidden=false;$('msg').textContent='Cargando datos del dispositivo…';
+  try{localStorage.setItem('smaa.dev',$('dev').value)}catch(e){}
+  const u=new URL(location.href);u.searchParams.delete('trip');history.replaceState(null,'',u);load()};
+$('go').addEventListener('click',()=>load());$('hrs').addEventListener('change',reset);$('dev').addEventListener('change',reset);
+$('day').addEventListener('change',()=>{const l=shown();renderTrips();if(l.length&&!l.includes(cur))select(l[0],true)});
+$('xCsv').addEventListener('click',exportCsv);$('xGpx').addEventListener('click',exportGpx);
 $('b3d').addEventListener('click',()=>{is3D=!is3D;$('b3d').classList.toggle('on',is3D);$('b3d').setAttribute('aria-pressed',is3D);$('b3d').textContent=is3D?'3D':'2D';
   if(mapReady)map.setLayoutProperty('walls','visibility',is3D?'visible':'none');map.easeTo({pitch:is3D?60:0,bearing:is3D?-20:0,duration:700});legend()});
 $('bSoft').addEventListener('click',()=>{soft=!soft;$('bSoft').classList.toggle('on',soft);$('bSoft').setAttribute('aria-pressed',soft);$('bSoft').textContent=soft?'Perfil: suave':'Perfil: bloques';if(cur)paintMap()});
@@ -558,6 +698,10 @@ $('bFit').addEventListener('click',()=>cur&&fitTrip());
 $('bMM').addEventListener('click',toggleMatch);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)load()});
 
+// Dispositivo inicial: ?device= en la URL, luego el último usado, luego SMAA_017.
+{const q=new URLSearchParams(location.search).get('device');let d=q;try{d=d||localStorage.getItem('smaa.dev')}catch(e){}
+ d=(d||'SMAA_017').replace(/[^\w-]/g,'');$('dev').innerHTML=`<option value="${d}">${d}</option>`;$('dev').value=d}
+loadDevices();
 load();
 setInterval(load,REFRESH_MS);
 }
