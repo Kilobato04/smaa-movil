@@ -1,0 +1,6 @@
+.DS_Store
+Thumbs.db
+.netlify/
+node_modules/
+*.log
+config.js

@@ -1,0 +1,21 @@
+# Sitio estático. El único paso de build escribe config.js con el token de Mapbox
+# tomado de la variable de entorno MAPBOX_TOKEN (Site configuration > Environment variables).
+[build]
+  publish = "."
+  command = "printf 'window.SMAA_CONFIG={mapboxToken:\"%s\"};\\n' \"$MAPBOX_TOKEN\" > config.js"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+
+[[headers]]
+  for = "/*.html"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+[[headers]]
+  for = "/*.js"
+  [headers.values]
+    Cache-Control = "public, max-age=3600"
