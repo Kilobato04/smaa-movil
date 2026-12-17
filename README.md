@@ -52,6 +52,16 @@ python3 -m http.server 8080
 - Todas las horas se muestran en tiempo del centro de México (UTC-6). La tabla de tramos y el popup indican la hora de inicio y fin de cada tramo.
 - En celular, toca un tramo para ver el popup; toca fuera para cerrarlo.
 
+## Dispositivo, fechas y exportar
+
+- **Dispositivo:** la lista viene de la API (`action=devices`). El elegido se guarda en el navegador y en la URL (`?device=SMAA_017&trip=<id>`), así que el enlace se puede compartir.
+- **Periodo y fecha:** el periodo (24 h a 30 días) define cuánto historial se baja; el selector de fecha filtra los recorridos por día (UTC-6).
+- **Exportar:** CSV con un renglón por tramo (horas UTC-6, coordenadas, distancia, promedios, IAS del tramo y oficial) más el promedio del recorrido; GPX 1.1 con un `trkseg` por fragmento y los valores de cada lectura en `<extensions>`.
+
+## Diseño
+
+Usa el estilo oscuro de pantallas del brand kit de Smability (fondo `#050A14`, acento cian `#22D3EE`, Inter y JetBrains Mono, colores del IAS de las tarjetas en vivo). En teléfono el mapa queda arriba y el panel se desplaza debajo.
+
 ## Configuración
 
 Al inicio del script de `index.html`:
