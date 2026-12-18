@@ -257,7 +257,7 @@ footer svg text{text-transform:none;letter-spacing:0;font-family:Arial,'Liberati
       <ul>
         <li><b>Exposición:</b> promedio de los tramos con los intervalos de la NOM‑172; manda el contaminante con peor categoría. No es el IAS oficial.</li>
         <li><b>Promedio 5 min:</b> cada punto con los 5 minutos anteriores.</li>
-        <li><b>Huecos punteados:</b> saltos de GPS de hasta 150 m y 2 min, trazados por calles. Solo visuales: no entran en promedios, exposición ni distancia.</li>
+        <li><b>Huecos punteados:</b> saltos de GPS de hasta 150 m y 2 min, trazados por calles. En 3D se ven como muro tenue. Solo visuales: no entran en promedios, exposición ni distancia.</li>
         <li><b>Solo concentración:</b> H₂S, NH₃ y CH₄ (fuera de la norma). Un gas en 0 cuenta como sin lectura.</li>
         <li><b>Unidades:</b> O₃, NO₂, CO y H₂S en ppb · NH₃ en ppm · CH₄ en %. Corte tras 10 min sin datos · horas UTC‑6.</li>
       </ul>
@@ -699,6 +699,8 @@ map.on('load',()=>{
   map.addSource('gaps',{type:'geojson',data:fc});
   map.addLayer({id:'gapLine',type:'line',source:'gaps',paint:{'line-color':['get','color'],'line-width':4,'line-opacity':.75,'line-dasharray':[1,1.2]},layout:{'line-join':'round'}});
   map.addLayer({id:'line',type:'line',source:'segs',paint:{'line-color':['get','color'],'line-width':6},layout:{'line-cap':'round','line-join':'round'}});
+  map.addSource('gapWalls',{type:'geojson',data:fc});
+  map.addLayer({id:'gapWalls',type:'fill-extrusion',source:'gapWalls',paint:{'fill-extrusion-color':['get','color'],'fill-extrusion-height':['get','h'],'fill-extrusion-base':0,'fill-extrusion-opacity':.4}});
   map.addLayer({id:'walls',type:'fill-extrusion',source:'walls',paint:{'fill-extrusion-color':['get','color'],'fill-extrusion-height':['get','h'],'fill-extrusion-base':0,'fill-extrusion-opacity':.85}});
   // Datos crudos: un círculo por lectura (descartadas en gris hueco) y su valor en texto al acercarse.
   map.addSource('pts',{type:'geojson',data:fc});
@@ -779,14 +781,16 @@ function paintMap(){
     }
   });
   map.getSource('segs').setData({type:'FeatureCollection',features:segF});
-  map.getSource('gaps').setData({type:'FeatureCollection',features:gapFeatures(t,mm,mn,mx)});
+  const gf=gapFeatures(t,mm,mn,mx,hOf,kern);
+  map.getSource('gaps').setData({type:'FeatureCollection',features:gf.lines});
+  map.getSource('gapWalls').setData({type:'FeatureCollection',features:gf.walls});
   map.getSource('walls').setData({type:'FeatureCollection',features:wallF});
   const ll=q=>(mm&&mm.snap[q.t])||q.ll;
   map.getSource('ends').setData({type:'FeatureCollection',features:[{c:'#4ade80',p:t.pts[0]},{c:'#22d3ee',p:t.pts[t.pts.length-1]}].map(e=>({type:'Feature',properties:{c:e.c},geometry:{type:'Point',coordinates:ll(e.p)}}))});
   // Un solo modo a la vez: mapa de calor > puntos crudos > tramos.
   const vis=(ids,on)=>ids.forEach(id=>map.setLayoutProperty(id,'visibility',on?'visible':'none'));
   const normal=!heatOn&&!rawOn;
-  vis(['casing','line','gapLine'],normal);vis(['walls'],normal&&is3D);vis(['ptsC','ptsDrop','ptsL'],rawOn&&!heatOn);
+  vis(['casing','line','gapLine'],normal);vis(['walls','gapWalls'],normal&&is3D);vis(['ptsC','ptsDrop','ptsL'],rawOn&&!heatOn);
   vis(['ends'],!heatOn);vis(['cmpCasing','cmpLine'],!heatOn&&!!cmpT);vis(['heat'],heatOn);
   if(heatOn)paintHeat();
   if(rawOn){
@@ -812,7 +816,7 @@ function hoverPt(q,pt,drop){
 function clearMap(){
   cur=null;renderTrips();hover(null);
   if(!mapReady)return;const fc={type:'FeatureCollection',features:[]};
-  ['segs','gaps','walls','ends','pts','cmp','heat'].forEach(id=>map.getSource(id).setData(fc));
+  ['segs','gaps','gapWalls','walls','ends','pts','cmp','heat'].forEach(id=>map.getSource(id).setData(fc));
 }
 function drawMap(fit){if(!mapReady){pending=()=>drawMap(fit);return}paintMap();if(fit)fitTrip()}
 // La primera vez, el relieve (terrain) aún no carga cuando se calcula el encuadre y la ruta queda
@@ -853,10 +857,16 @@ function gapGeom(t,g,mm){
   return r?[ll(g.a),...r,ll(g.b)]:[ll(g.a),ll(g.b)];
 }
 // Cada hueco se parte en piezas de ~15 m con el color en degradado entre los dos extremos.
-function gapFeatures(t,mm,mn,mx){
-  const F=[];
+// En 3D lleva un muro tenue cuya altura va en línea recta del valor de un lado al del otro:
+// perfil por bloques, el del tramo medido de cada lado; perfil suave, el valor suavizado del punto.
+function gapFeatures(t,mm,mn,mx,hOf,kern){
+  const F=[],W=[];
   (t.gaps||[]).forEach(g=>{
     const[ca,cb]=gapColors(t,g,mn,mx),G=gapGeom(t,g,mm);
+    const into=t.segs.find(s=>s.b===g.a),out=t.segs.find(s=>s.a===g.b);
+    let xa=into?sv(into,varK):null,xb=out?sv(out,varK):null;
+    if(kern){const k=kern(g.a.dist);if(k!=null)xa=xb=k}
+    if(xa==null)xa=xb;if(xb==null)xb=xa;
     const L=[0];for(let j=1;j<G.length;j++)L.push(L[j-1]+hav(G[j-1],G[j]));const Lg=L[L.length-1];
     const n=Math.max(2,Math.min(10,Math.round(Lg/15))),at=d=>{let j=1;while(j<L.length-1&&L[j]<d)j++;const f=(d-L[j-1])/((L[j]-L[j-1])||1);return[G[j-1][0]+(G[j][0]-G[j-1][0])*f,G[j-1][1]+(G[j][1]-G[j-1][1])*f]};
     for(let k=0;k<n;k++){
@@ -865,8 +875,15 @@ function gapFeatures(t,mm,mn,mx){
       c.push(k===n-1?G[G.length-1]:at(d1));
       F.push({type:'Feature',properties:{color:mixC(ca,cb,(k+.5)/n)},geometry:{type:'LineString',coordinates:c}});
     }
+    if(xa==null||Lg<0.3)return;
+    const m=Math.max(1,Math.ceil(Lg/SOFT_STEP));let p0=G[0];
+    for(let k=0;k<m;k++){
+      const p1=k===m-1?G[G.length-1]:at((k+1)/m*Lg),f=(k+.5)/m,x=xa+(xb-xa)*f;
+      W.push({type:'Feature',properties:{color:mixC(ca,cb,f),h:hOf(x)},geometry:{type:'Polygon',coordinates:wall(p0,p1,4)}});
+      p0=p1;
+    }
   });
-  return F;
+  return{lines:F,walls:W};
 }
 // Pide a Directions de Mapbox la ruta por calles de cada hueco. Si la ruta es mucho más larga que
 // la línea recta (más del triple, o más de FILL_M m de rodeo), se queda la recta.
