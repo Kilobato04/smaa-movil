@@ -257,6 +257,7 @@ footer svg text{text-transform:none;letter-spacing:0;font-family:Arial,'Liberati
       <ul>
         <li><b>Exposición:</b> promedio de los tramos con los intervalos de la NOM‑172; manda el contaminante con peor categoría. No es el IAS oficial.</li>
         <li><b>Promedio 5 min:</b> cada punto con los 5 minutos anteriores.</li>
+        <li><b>Huecos punteados:</b> saltos de GPS de hasta 150 m y 2 min, trazados por calles. Solo visuales: no entran en promedios, exposición ni distancia.</li>
         <li><b>Solo concentración:</b> H₂S, NH₃ y CH₄ (fuera de la norma). Un gas en 0 cuenta como sin lectura.</li>
         <li><b>Unidades:</b> O₃, NO₂, CO y H₂S en ppb · NH₃ en ppm · CH₄ en %. Corte tras 10 min sin datos · horas UTC‑6.</li>
       </ul>
@@ -327,6 +328,12 @@ const STILL_M=100,MOVE_KMH=1.5,MIN_MOVE=8;
 const SCAN_TTL=6*H*1000,SCAN_DAYS=30,SCAN_MIN_M=200;
 // Map Matching de Mapbox (perfil según el modo): hasta 100 puntos por petición.
 const MM_BASE='https://api.mapbox.com/matching/v5/mapbox/',MM_MAX=100,MM_RADIUS=25;
+// Huecos rellenados (aprobado por Octavio): un salto entre dos lecturas válidas consecutivas se
+// rellena si mide FILL_M m o menos y pasaron FILL_S s o menos. El tramo va por calles (Directions
+// de Mapbox, perfil según el modo) o en línea recta si no hay ruta razonable. Es solo visual: no
+// entra en promedios, exposición, distancia ni perfil 3D.
+const FILL_M=150,FILL_S=120,DIR_BASE='https://api.mapbox.com/directions/v5/mapbox/';
+const gapCache=new Map();
 const S=window.SMAAIAS;
 const NORM=['pm25','pm10','o3','no2','co'];
 const GAS=['o3','no2','co','so2'];
@@ -522,11 +529,14 @@ function prep(t){
     const I=defOf(s.v),Is=defOf(s.s);s.v.ias=I.level;s.by=I.responsible;s.s.ias=Is.level;s.sby=Is.responsible;
     segs.push(s);
   }
+  const gaps=[];
+  for(let i=1;i<p.length;i++){const a=p[i-1],b=p[i];if(a.frag===b.frag)continue;
+    const d=hav(a.ll,b.ll);if(d<=FILL_M&&b.t-a.t<=FILL_S)gaps.push({a,b,d})}
   const avg={},mx={};
   VARS.forEach(x=>{let sw=0,sv=0,m=null;segs.forEach(s=>{const v=s.v[x.k],w=s.dt||1;if(v!=null){sw+=w;sv+=v*w;m=m==null?v:Math.max(m,v)}});avg[x.k]=sw?sv/sw:null;mx[x.k]=m});
   const exp={1:0,2:0,3:0,4:0,5:0,0:0};segs.forEach(s=>exp[s.v.ias||0]+=s.dt);
   const mov=segs.reduce((a,s)=>a+s.dt,0);
-  return{id:t.id,pts:p,segs,dist,dur:p[p.length-1].t-p[0].t,mov,avg,mx,ias:defOf(avg),exp,dropped:raw-p.length,cuts,drop:all0.filter(q=>!p.includes(q)),has:hasVars(p),mode:dist<STILL_M?'still':md.k,mSpd:md.med};
+  return{id:t.id,pts:p,segs,dist,dur:p[p.length-1].t-p[0].t,mov,avg,mx,ias:defOf(avg),exp,dropped:raw-p.length,cuts,drop:all0.filter(q=>!p.includes(q)),gaps,has:hasVars(p),mode:dist<STILL_M?'still':md.k,mSpd:md.med};
 }
 
 // ---------- UI ----------
@@ -576,7 +586,7 @@ function iasCard(el,title,r,conc){
 function select(t,fit){
   if(!t)return;cur=t;if(varK!=='ias'&&!t.has.has(varK))varK=t.has.has('pm25')?'pm25':(shownVars(t)[0]||{k:'ias'}).k;stopPlay();renderTrips();syncUrl();
   const on=$('trips').querySelector('.trip.on');if(on)on.scrollIntoView({block:'nearest',inline:'nearest'});
-  const fx=t.dropped||t.cuts?` · ${[t.dropped?`${t.dropped} punto${t.dropped>1?'s':''} fuera de ruta`:'',t.cuts?`${t.cuts} salto${t.cuts>1?'s':''} sin dibujar`:''].filter(Boolean).join(', ')}`:'';
+  const fx=t.dropped||t.cuts?` · ${[t.dropped?`${t.dropped} punto${t.dropped>1?'s':''} fuera de ruta`:'',t.cuts?`${t.cuts} salto${t.cuts>1?'s':''}${t.gaps.length?` (${t.gaps.length} rellenado${t.gaps.length>1?'s':''})`:' sin dibujar'}`:''].filter(Boolean).join(', ')}`:'';
   $('when').textContent=`${tfmt(t.pts[0].t)} – ${hm(t.pts[t.pts.length-1].t)} · ${t.pts.length} puntos GPS · hora UTC-6${fx}`;
   $('sTitle').textContent=`${tfmt(t.pts[0].t)} – ${hm(t.pts[t.pts.length-1].t)}`;
   const ch=$('sIas'),lv=t.ias.level;ch.textContent=lv?'IAS '+catN(lv):'';ch.style.background=lv?catC(lv):'';ch.classList.toggle('dark',darkTxt(lv));
@@ -590,7 +600,7 @@ function select(t,fit){
   const L=[1,2,3,4,5,0].filter(l=>t.exp[l]),tot=L.reduce((a,l)=>a+t.exp[l],0)||1;
   $('exp').innerHTML=L.map(l=>`<i style="width:${t.exp[l]/tot*100}%;background:${catC(l)}"></i>`).join('');
   $('expl').innerHTML=L.map(l=>`<span><b style="background:${catC(l)}"></b>${l?catN(l):'Sin datos'} ${Math.max(1,Math.round(t.exp[l]/60))} min</span>`).join('');
-  renderVar();drawMap(fit);renderTable();ensureMatch();setSheet();
+  renderVar();drawMap(fit);renderTable();ensureMatch();routeGaps(t);setSheet();
 }
 function renderVars(){
   const t=cur,pill=l=>l?`<span class="pill" style="background:${catC(l)}" title="${catN(l)}"></span>`:'<small>—</small>';
@@ -686,6 +696,8 @@ map.on('load',()=>{
   const fc={type:'FeatureCollection',features:[]};
   map.addSource('segs',{type:'geojson',data:fc});map.addSource('walls',{type:'geojson',data:fc});map.addSource('ends',{type:'geojson',data:fc});
   map.addLayer({id:'casing',type:'line',source:'segs',paint:{'line-color':'#000','line-width':10,'line-opacity':.45},layout:{'line-cap':'round','line-join':'round'}});
+  map.addSource('gaps',{type:'geojson',data:fc});
+  map.addLayer({id:'gapLine',type:'line',source:'gaps',paint:{'line-color':['get','color'],'line-width':4,'line-opacity':.75,'line-dasharray':[1,1.2]},layout:{'line-join':'round'}});
   map.addLayer({id:'line',type:'line',source:'segs',paint:{'line-color':['get','color'],'line-width':6},layout:{'line-cap':'round','line-join':'round'}});
   map.addLayer({id:'walls',type:'fill-extrusion',source:'walls',paint:{'fill-extrusion-color':['get','color'],'fill-extrusion-height':['get','h'],'fill-extrusion-base':0,'fill-extrusion-opacity':.85}});
   // Datos crudos: un círculo por lectura (descartadas en gris hueco) y su valor en texto al acercarse.
@@ -767,13 +779,14 @@ function paintMap(){
     }
   });
   map.getSource('segs').setData({type:'FeatureCollection',features:segF});
+  map.getSource('gaps').setData({type:'FeatureCollection',features:gapFeatures(t,mm,mn,mx)});
   map.getSource('walls').setData({type:'FeatureCollection',features:wallF});
   const ll=q=>(mm&&mm.snap[q.t])||q.ll;
   map.getSource('ends').setData({type:'FeatureCollection',features:[{c:'#4ade80',p:t.pts[0]},{c:'#22d3ee',p:t.pts[t.pts.length-1]}].map(e=>({type:'Feature',properties:{c:e.c},geometry:{type:'Point',coordinates:ll(e.p)}}))});
   // Un solo modo a la vez: mapa de calor > puntos crudos > tramos.
   const vis=(ids,on)=>ids.forEach(id=>map.setLayoutProperty(id,'visibility',on?'visible':'none'));
   const normal=!heatOn&&!rawOn;
-  vis(['casing','line'],normal);vis(['walls'],normal&&is3D);vis(['ptsC','ptsDrop','ptsL'],rawOn&&!heatOn);
+  vis(['casing','line','gapLine'],normal);vis(['walls'],normal&&is3D);vis(['ptsC','ptsDrop','ptsL'],rawOn&&!heatOn);
   vis(['ends'],!heatOn);vis(['cmpCasing','cmpLine'],!heatOn&&!!cmpT);vis(['heat'],heatOn);
   if(heatOn)paintHeat();
   if(rawOn){
@@ -799,7 +812,7 @@ function hoverPt(q,pt,drop){
 function clearMap(){
   cur=null;renderTrips();hover(null);
   if(!mapReady)return;const fc={type:'FeatureCollection',features:[]};
-  ['segs','walls','ends','pts','cmp','heat'].forEach(id=>map.getSource(id).setData(fc));
+  ['segs','gaps','walls','ends','pts','cmp','heat'].forEach(id=>map.getSource(id).setData(fc));
 }
 function drawMap(fit){if(!mapReady){pending=()=>drawMap(fit);return}paintMap();if(fit)fitTrip()}
 // La primera vez, el relieve (terrain) aún no carga cuando se calcula el encuadre y la ruta queda
@@ -821,6 +834,55 @@ function hover(s,pt){
   tip.style.left=Math.max(8,Math.min(sp.x+14,map.getContainer().clientWidth-190))+'px';tip.style.top=Math.max(8,sp.y-120)+'px';
   if(line){const W=$('prof').clientWidth,X=44+p.dist/Math.max(1,cur.dist)*(W-56);line.setAttribute('x1',X);line.setAttribute('x2',X);line.setAttribute('opacity',.8);
     const L=document.querySelector('#prof #curL');if(L){L.textContent=`${hms(p.t)} · ${fmt(p.dist/1000,2)} km`;L.setAttribute('x',X);L.setAttribute('text-anchor',X<110?'start':X>W-110?'end':'middle');L.setAttribute('opacity',1)}}
+}
+
+// ---------- Huecos rellenados ----------
+const gapKey=(t,g)=>g.a.t+'>'+g.b.t+':'+t.mode;
+// Mezcla dos colores #rrggbb en la fracción f.
+function mixC(c1,c2,f){const h=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)),a=h(c1),b=h(c2);return'#'+a.map((x,i)=>Math.round(x+(b[i]-x)*f).toString(16).padStart(2,'0')).join('')}
+// Color en cada extremo del hueco: el del tramo medido que llega a él y el del que sale de él.
+function gapColors(t,g,mn,mx){
+  const into=t.segs.find(s=>s.b===g.a),out=t.segs.find(s=>s.a===g.b);
+  const ca=colorFor(varK,into?sv(into,varK):null,mn,mx),cb=colorFor(varK,out?sv(out,varK):null,mn,mx);
+  return[ca===NONE?cb:ca,cb===NONE?ca:cb];
+}
+// Geometría del hueco: ruta por calles si ya llegó, si no línea recta. Los extremos se unen a la
+// lectura (o a su punto ajustado a calles) para que el relleno toque el trazo medido.
+function gapGeom(t,g,mm){
+  const ll=q=>(mm&&mm.snap[q.t])||q.ll,r=gapCache.get(gapKey(t,g));
+  return r?[ll(g.a),...r,ll(g.b)]:[ll(g.a),ll(g.b)];
+}
+// Cada hueco se parte en piezas de ~15 m con el color en degradado entre los dos extremos.
+function gapFeatures(t,mm,mn,mx){
+  const F=[];
+  (t.gaps||[]).forEach(g=>{
+    const[ca,cb]=gapColors(t,g,mn,mx),G=gapGeom(t,g,mm);
+    const L=[0];for(let j=1;j<G.length;j++)L.push(L[j-1]+hav(G[j-1],G[j]));const Lg=L[L.length-1];
+    const n=Math.max(2,Math.min(10,Math.round(Lg/15))),at=d=>{let j=1;while(j<L.length-1&&L[j]<d)j++;const f=(d-L[j-1])/((L[j]-L[j-1])||1);return[G[j-1][0]+(G[j][0]-G[j-1][0])*f,G[j-1][1]+(G[j][1]-G[j-1][1])*f]};
+    for(let k=0;k<n;k++){
+      const d0=k/n*Lg,d1=(k+1)/n*Lg,c=[at(d0)];
+      for(let j=1;j<G.length-1;j++)if(L[j]>d0&&L[j]<d1)c.push(G[j]);
+      c.push(k===n-1?G[G.length-1]:at(d1));
+      F.push({type:'Feature',properties:{color:mixC(ca,cb,(k+.5)/n)},geometry:{type:'LineString',coordinates:c}});
+    }
+  });
+  return F;
+}
+// Pide a Directions de Mapbox la ruta por calles de cada hueco. Si la ruta es mucho más larga que
+// la línea recta (más del triple, o más de FILL_M m de rodeo), se queda la recta.
+async function routeGaps(t){
+  if(!TOKEN||!t.gaps||!t.gaps.length)return;
+  const prof=(MODES[t.mode]||MODES.walk).mm;let got=false;
+  await Promise.all(t.gaps.map(async g=>{
+    const k=gapKey(t,g);if(gapCache.has(k))return;
+    try{
+      const r=await fetch(`${DIR_BASE}${prof}/${g.a.ll[0].toFixed(6)},${g.a.ll[1].toFixed(6)};${g.b.ll[0].toFixed(6)},${g.b.ll[1].toFixed(6)}?geometries=geojson&overview=full&access_token=${encodeURIComponent(TOKEN)}`);
+      const j=await r.json();const rt=j.routes&&j.routes[0];
+      const ok=rt&&rt.geometry&&rt.distance<=Math.max(3*g.d,g.d+FILL_M);
+      gapCache.set(k,ok?rt.geometry.coordinates:null);got=got||!!ok;
+    }catch(e){gapCache.set(k,null)}
+  }));
+  if(got&&cur===t)paintMap();
 }
 
 // ---------- Map Matching (ajuste a calles) ----------
@@ -963,6 +1025,16 @@ async function shareImg(){
   c.lineCap='round';c.lineJoin='round';
   t.segs.forEach(s=>{const[a,b]=[pr(s.a),pr(s.b)];c.strokeStyle='rgba(0,0,0,.55)';c.lineWidth=18;c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke()});
   t.segs.forEach(s=>{const[a,b]=[pr(s.a),pr(s.b)];c.strokeStyle=catC(s.v.ias);c.lineWidth=10;c.beginPath();c.moveTo(...a);c.lineTo(...b);c.stroke()});
+  // Huecos rellenados: punteados, con degradado entre el color de los tramos de cada lado.
+  c.save();c.setLineDash([12,12]);c.lineCap='butt';c.globalAlpha=.85;
+  (t.gaps||[]).forEach(g=>{
+    const into=t.segs.find(s=>s.b===g.a),out=t.segs.find(s=>s.a===g.b);
+    const ca=catC(into&&into.v.ias),cb=catC(out&&out.v.ias),P=gapGeom(t,g,null).map(ll=>pr({ll}));
+    const[a,b]=[P[0],P[P.length-1]],gr=c.createLinearGradient(a[0],a[1],b[0],b[1]);
+    gr.addColorStop(0,ca===NONE?cb:ca);gr.addColorStop(1,cb===NONE?ca:cb);
+    c.strokeStyle=gr;c.lineWidth=8;c.beginPath();c.moveTo(...P[0]);P.slice(1).forEach(q=>c.lineTo(...q));c.stroke();
+  });
+  c.restore();
   [[t.pts[0],'#4ade80'],[t.pts[t.pts.length-1],'#22d3ee']].forEach(([q,col])=>{const[x,y]=pr(q);c.fillStyle=col;c.strokeStyle='#fff';c.lineWidth=5;c.beginPath();c.arc(x,y,14,0,7);c.fill();c.stroke()});
   // Cifras
   const stats=[[fmt(t.dist/1000,2),'km','DISTANCIA'],[`${Math.floor(t.dur/60)}:${String(Math.round(t.dur%60)).padStart(2,'0')}`,'min','DURACIÓN'],[fmt(t.mov?t.dist/t.mov*3.6:0,1),'km/h','VELOCIDAD · '+MODES[t.mode].n.toUpperCase()]];
